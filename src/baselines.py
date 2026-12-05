@@ -140,15 +140,20 @@ def cams(prob, t, t_fit=None, fit_prob=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--splits", default="val,test")
+    ap.add_argument("--fire", action="store_true", help="A4: LightGBM with fire inputs")
+    ap.add_argument("--upwind", action="store_true", help="A8: LightGBM with upwind monitors")
     args = ap.parse_args()
-    prob = build_problem()
+    extra = args.fire or args.upwind
+    suffix = ("_fire" if args.fire else "") + ("_upwind" if args.upwind else "")
+    prob = build_problem(use_fire=args.fire, use_upwind=args.upwind)
     t_tr, t_va = prob.issue_times("train"), prob.issue_times("val")
     targets = [(prob, prob.issue_times(s), s) for s in args.splits.split(",")]
     net = PROCESSED / "lahore_network_hourly.parquet"
     if net.exists():   # prospective season on the calibrated network (frozen models)
-        p2 = build_problem(table="lahore_network_hourly", stats_from=prob)
+        p2 = build_problem(table="lahore_network_hourly", stats_from=prob, use_fire=args.fire,
+                           use_upwind=args.upwind)
         targets.append((p2, p2.issue_times("test2"), "test2"))
-    for p, t, split in targets:
+    for p, t, split in ([] if extra else targets):
         print(f"{split}: {len(t)} issue times")
         persistence(p, t).to_parquet(PRED / f"persistence__{split}.parquet")
         diurnal(p, t).to_parquet(PRED / f"diurnal__{split}.parquet")
@@ -162,6 +167,8 @@ def main():
     if "issued" in prob.fut:
         runs["lgbm"] = ("noisy", "issued")                  # honest: matched-noise train, issued test
         runs["lgbm_cleantrain"] = ("oracle", "issued")      # mismatch control
+    if extra:   # feature ablation: only the honest LightGBM, renamed
+        runs = {f"lgbm{suffix}": ("noisy", "issued")}
     for name, (vtr, vte) in runs.items():
         frames = lightgbm(prob, t_tr, t_va, [(p, t, vte) for p, t, _ in targets], vtr)
         for (_, _, split), fr in zip(targets, frames):

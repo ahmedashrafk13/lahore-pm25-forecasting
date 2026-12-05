@@ -56,7 +56,8 @@ def regimes(df):
 
 
 def analyse(models, split="test"):
-    df = pd.read_parquet(PROCESSED / "lahore_hourly.parquet")
+    table = "lahore_network_hourly" if split == "test2" else "lahore_hourly"
+    df = pd.read_parquet(PROCESSED / f"{table}.parquet")
     reg = regimes(df)
     delta_at_issue = (~df.pm25_observed.astype(bool)).astype(int).groupby(df.pm25_observed.cumsum()).cumsum()
     rows, lag_rows, cal_rows = [], [], []
@@ -125,7 +126,7 @@ def worst_days(pred, k=10):
     return d.join(w, how="left").round(1)
 
 
-def plot_regimes(R, models, h=24):
+def plot_regimes(R, models, h=24, split="test"):
     sub = R[(R.h == h) & R.model.isin(models)]
     order = ["all", "stagnation", "humid_night_fog", "rain_washout", "daytime_mixing", "fireworks_night",
              "post_outage", "rapid_onset", "rapid_clearing", "extreme_gt250"]
@@ -137,10 +138,12 @@ def plot_regimes(R, models, h=24):
         g = sub[sub.model == m].set_index("regime").reindex(order)
         ax.bar(np.arange(len(order)) + i * wbar, g.MAE, wbar, label=m, color=colors[i % len(colors)])
     ax.set_xticks(np.arange(len(order)) + 0.4 - wbar / 2, [o.replace("_", "\n") for o in order], fontsize=7)
-    ax.set(ylabel="MAE (ug/m3)", title=f"Test-season error by regime, +{h} h")
+    season = {"test": "Test season 2024-25", "test2": "Season 2025-26 (network)"}.get(split, split)
+    ax.set(ylabel="MAE (ug/m3)", title=f"{season}: error by regime, +{h} h")
     ax.legend(fontsize=7, frameon=False)
     fig.tight_layout()
-    fig.savefig(FIG / f"error_regimes_h{h}.png", dpi=150)
+    suffix = "" if split == "test" else f"_{split}"
+    fig.savefig(FIG / f"error_regimes_h{h}{suffix}.png", dpi=150)
 
 
 def main():
@@ -161,7 +164,7 @@ def main():
             wd = worst_days(preds[main_model])
             wd.to_csv(RESULTS / f"error_worst_days_{a.split}.csv")
             print(wd)
-    plot_regimes(R, [m for m in models if m in preds])
+    plot_regimes(R, [m for m in models if m in preds], split=a.split)
 
 
 if __name__ == "__main__":

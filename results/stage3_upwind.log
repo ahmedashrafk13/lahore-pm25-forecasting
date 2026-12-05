@@ -1,0 +1,20 @@
+[A8 s0]   TEST h= 6  MAE 46.4  RMSE 78.9  PICP 0.91  extF1 0.70
+[A8 s0]   TEST h=12  MAE 52.4  RMSE 86.8  PICP 0.89  extF1 0.68
+[A8 s0]   TEST h=24  MAE 54.4  RMSE 90.5  PICP 0.89  extF1 0.65
+[A8 s1]   TEST h= 6  MAE 45.2  RMSE 76.1  PICP 0.91  extF1 0.71
+[A8 s1]   TEST h=12  MAE 51.7  RMSE 86.0  PICP 0.90  extF1 0.68
+[A8 s1]   TEST h=24  MAE 54.5  RMSE 89.6  PICP 0.89  extF1 0.66
+[A8 s2]   TEST h= 6  MAE 46.5  RMSE 78.6  PICP 0.89  extF1 0.70
+[A8 s2]   TEST h=12  MAE 52.8  RMSE 88.5  PICP 0.87  extF1 0.66
+[A8 s2]   TEST h=24  MAE 55.1  RMSE 93.6  PICP 0.88  extF1 0.60
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  lgbm_upwind done
+UPWIND DONE

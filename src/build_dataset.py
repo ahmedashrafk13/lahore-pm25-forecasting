@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from src.config import (RAW, PROCESSED, RESULTS, SPLITS, LAHORE, FIRE_REGIONS,
-                        REFERENCE_LOCATION, EXTREME_THRESHOLD)
+                        REFERENCE_LOCATION, EXTREME_THRESHOLD, UPWIND_STATIONS, UPWIND_LAG_H)
 from src.events import event_frame
 
 AUDIT = {}
@@ -127,6 +127,33 @@ def fire_features(index, weather):
     return out
 
 
+# --------------------------------------------------------------------------- upwind monitors
+def upwind_features(index):
+    """Log PM2.5 at the Indian Punjab monitors, lagged UPWIND_LAG_H h (publication latency).
+
+    up_<station>  log1p PM2.5 (same QC as the target: drop <= 0, > 1500, stuck >= 6 h), LOCF <= 6 h
+    up_med        median over the stations reporting at that hour
+    up_frac       fraction of stations reporting (lets models discount a thin median)
+    """
+    out = pd.DataFrame(index=index)
+    AUDIT["upwind"] = {}
+    for name, loc in UPWIND_STATIONS.items():
+        p = RAW / "openaq" / f"loc_{loc}.parquet"
+        if not p.exists():
+            print(f"WARNING: upwind station {name} ({loc}) missing")
+            continue
+        s, qc = qc_reference(load_pm(loc))
+        s = s.reindex(index).shift(UPWIND_LAG_H)
+        AUDIT["upwind"][name] = {"location_id": loc, "coverage": round(float(s.notna().mean()), 3),
+                                 "qc": qc}
+        out[f"up_{name}"] = np.log1p(s.ffill(limit=6))
+    if out.shape[1]:
+        cols = list(out.columns)
+        out["up_med"] = out[cols].median(axis=1)
+        out["up_frac"] = out[cols].notna().mean(axis=1)
+    return out
+
+
 # --------------------------------------------------------------------------- calendar
 def calendar(index):
     local = index.tz_convert("Asia/Karachi")
@@ -162,7 +189,8 @@ def main():
     AUDIT["gaps"] = gap_stats(df["pm25"])
 
     w = load_weather(index)
-    df = df.join(w).join(fire_features(index, w)).join(calendar(index)).join(event_frame(index))
+    df = df.join(w).join(fire_features(index, w)).join(upwind_features(index)).join(calendar(index))
+    df = df.join(event_frame(index))
 
     cams_path = RAW / "weather" / "cams.parquet"
     if cams_path.exists():
@@ -202,7 +230,8 @@ def build_network_table():
     df["pm25"] = net["pm25_network_ref"].reindex(index)
     df["pm25_observed"] = df["pm25"].notna().astype(float)
     w = load_weather(index)
-    df = df.join(w).join(fire_features(index, w)).join(calendar(index)).join(event_frame(index))
+    df = df.join(w).join(fire_features(index, w)).join(upwind_features(index)).join(calendar(index))
+    df = df.join(event_frame(index))
     df["cams_pm25"] = pd.read_parquet(RAW / "weather" / "cams.parquet").reindex(index)["pm2_5"]
     df["split"] = assign_split(index)
     df.to_parquet(PROCESSED / "lahore_network_hourly.parquet")

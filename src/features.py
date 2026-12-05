@@ -39,6 +39,10 @@ def fire_cols(df):
     return [c for c in df.columns if c.startswith("fire_upwind_")]
 
 
+def upwind_cols(df):
+    return [c for c in df.columns if c.startswith("up_")]
+
+
 def load_table(name="lahore_hourly"):
     return pd.read_parquet(PROCESSED / f"{name}.parquet")
 
@@ -90,8 +94,8 @@ class Problem:
         return t[ok]
 
 
-def build_problem(use_weather=True, use_fire=True, use_mask=True, impute="locf",
-                  table="lahore_hourly", stats_from=None):
+def build_problem(use_weather=True, use_fire=False, use_mask=True, impute="locf",
+                  table="lahore_hourly", stats_from=None, use_upwind=False):
     """Feature switches implement the ablations: weather / fire / missingness indicators.
     `stats_from`: reuse normalisation statistics of another Problem (e.g. the training problem
     when building the prospective network test set), so inputs are scaled identically."""
@@ -121,7 +125,13 @@ def build_problem(use_weather=True, use_fire=True, use_mask=True, impute="locf",
     if use_weather:
         past = past.join(df[WEATHER])
     if use_fire:
+        if not fire_cols(df):
+            raise RuntimeError("use_fire=True but the table has no fire columns (FIRMS missing?)")
         past = past.join(df[fire_cols(df)])
+    if use_upwind:
+        if not upwind_cols(df):
+            raise RuntimeError("use_upwind=True but the table has no upwind columns")
+        past = past.join(df[upwind_cols(df)])
     past = past.join(df[CAL])
 
     fut_cols = (FUT_WEATHER if use_weather else []) + CAL

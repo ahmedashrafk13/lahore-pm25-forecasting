@@ -18,6 +18,7 @@ that combines reference-grade PM2.5, issued weather forecasts and fire activity.
 | issued forecasts | Open-Meteo previous-runs API, `*_previous_day1` | real forecasts issued about 24–48 h ahead; full variables from 2024-01-19; no BLH |
 | `cams_pm25` | CAMS global atmospheric-composition forecast via Open-Meteo | from 2022-08-04; physics baseline only, not a model input |
 | `fire_upwind_*` | NASA FIRMS VIIRS-SNPP yearly country files (Pakistan, India) | non-low-confidence vegetation fires in 2 source boxes, 48 h FRP sum, wind-aligned, 3 h latency lag |
+| `up_*` (v2) | Indian Punjab CPCB/PPCB monitors via OpenAQ: Amritsar 5551, Jalandhar 5542, Ludhiana 5569, Patiala 5544, Bathinda 6939 | log1p PM2.5, same QC as the target, 2 h publication lag, LOCF ≤ 6 h; `up_med` = median, `up_frac` = share reporting. **The public archive has no data for 2023–2024** (coverage 2019 ≈ 80%, 2020 ≈ 90%, 2021 ≈ 50%, 2022 ≈ 30%, 2025-26 ≈ 95%) |
 | `cal_*` | derived | hour, day of year, weekend (PKT) |
 | `ev_*` | `src/events.py` | Shab-e-Barat, Diwali, New Year, Eid ul-Adha, COVID lockdown, cloud-seeding, Nov-2024 lockdowns. **Used for error analysis only.** |
 
@@ -78,8 +79,17 @@ OpenAQ data: CC BY 4.0 aggregated (StateAir: US Government public domain). Open-
 CC BY 4.0 (ERA5 © ECMWF/Copernicus; CAMS © Copernicus). NASA FIRMS: open/public. No
 personal data is involved.
 
+## Version 2 (Part II, 2026-12-06)
+Added the five upwind monitors (`up_*`) and the complete FIRMS fire archive (India and Pakistan
+2019–2025). All v1 columns are unchanged, so every v1 result reproduces. The 2026 FIRMS yearly
+file is not yet published, so fire inputs for January–June 2026 are zero (no detections known);
+this affects only the 2025-26 evaluation and is reported.
+
 ## Known limitations
 * A single reference monitor, so this is a point forecast for one site, not a city-wide field.
 * No issued-forecast archive before 2024-01, so the training forecast error is simulated.
+* Upwind monitors are absent for all of the validation and test seasons (OpenAQ gap), so their
+  value can only be measured on 2025-26.
+* CPCB monitors cap readings at 1,000 µg/m³; such values are kept as censored maxima.
 * FIRMS standard (non-NRT) files are used historically. Their timing matches NRT
   overpasses, but some NRT detections may differ slightly.

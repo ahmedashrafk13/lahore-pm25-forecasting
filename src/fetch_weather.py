@@ -70,9 +70,33 @@ def cams():
                   END + pd.Timedelta(days=3), ["pm2_5", "pm10", "dust", "carbon_monoxide"], "cams")
 
 
+def _ranged_get(url, chunk=512 * 1024, workers=32):
+    """NASA's file server throttles each connection to ~17 KB/s but honours HTTP Range, so a
+    45 MB yearly file is fetched as many parallel byte ranges (minutes instead of hours)."""
+    from concurrent.futures import ThreadPoolExecutor
+    h = requests.head(url, timeout=60)
+    if h.status_code != 200:
+        return h.status_code, None
+    size = int(h.headers["Content-Length"])
+
+    def part(a):
+        b = min(a + chunk, size) - 1
+        for attempt in range(6):
+            try:
+                r = requests.get(url, headers={"Range": f"bytes={a}-{b}"}, timeout=(30, 300))
+                if r.status_code == 206 and len(r.content) == b - a + 1:
+                    return r.content
+            except requests.RequestException:
+                pass
+        raise RuntimeError(f"range {a}-{b} failed")
+
+    with ThreadPoolExecutor(workers) as ex:
+        data = b"".join(ex.map(part, range(0, size, chunk)))
+    return 200, data.decode("utf-8")
+
+
 def fires():
     frames = []
-    from concurrent.futures import ThreadPoolExecutor
     cache = RAW / "firms"
     cache.mkdir(exist_ok=True)
 
@@ -83,28 +107,22 @@ def fires():
             return pd.read_parquet(out)
         url = (f"https://firms.modaps.eosdis.nasa.gov/data/country/viirs-snpp/{y}/"
                f"viirs-snpp_{y}_{country}.csv")
-        r = None
-        for attempt in range(4):   # NASA's static file server is slow; retry timeouts
-            try:
-                r = requests.get(url, timeout=(30, 600))
-                break
-            except requests.RequestException as e:
-                print(f"  fires {y} {country}: attempt {attempt + 1} failed ({type(e).__name__})", flush=True)
-        if r is None or r.status_code != 200 or not r.text.startswith("latitude"):
-            print(f"  fires {y} {country}: not available ({getattr(r, 'status_code', 'timeout')})", flush=True)
+        code, text = _ranged_get(url)
+        if code != 200 or not text.startswith("latitude"):
+            print(f"  fires {y} {country}: not available ({code})", flush=True)
             return None
-        df = pd.read_csv(io.StringIO(r.text))
+        df = pd.read_csv(io.StringIO(text))
         box = pd.Series(False, index=df.index)
         for reg in FIRE_REGIONS.values():
             box |= df.latitude.between(*reg["lat"]) & df.longitude.between(*reg["lon"])
         df = df[box]
         df.to_parquet(out)
-        print(f"  fires {y} {country}: {len(df)} detections in source boxes", flush=True)
+        print(f"  fires {y} {country}: {len(df)} detections in source boxes "
+              f"(last {df.acq_date.max()})", flush=True)
         return df
 
     jobs = [(y, c) for y in range(2019, END.year + 1) for c in ("Pakistan", "India")]
-    with ThreadPoolExecutor(4) as ex:
-        frames = [f for f in ex.map(one, jobs) if f is not None]
+    frames = [f for f in map(one, jobs) if f is not None]   # one file at a time, 32 ranges each
     df = pd.concat(frames, ignore_index=True)
     df["time"] = pd.to_datetime(df.acq_date + " " + df.acq_time.astype(str).str.zfill(4),
                                 format="%Y-%m-%d %H%M", utc=True)

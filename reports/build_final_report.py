@@ -1,0 +1,879 @@
+"""Build the FINAL report (Word) from the result files. Every number is read from results/* or
+data/live/*, never typed by hand, so re-running this script after more live forecasts or more
+observation-log entries updates the report.
+
+Run: .venv/Scripts/python reports/build_final_report.py
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from docx import Document
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Pt, Cm, RGBColor
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+RES, FIG, LIVE = ROOT / "results", ROOT / "reports" / "figures", ROOT / "data" / "live"
+
+
+def rd(name):
+    p = RES / name
+    return pd.read_csv(p) if p.exists() else None
+
+
+audit = json.loads((RES / "data_audit.json").read_text())
+calib = json.loads((RES / "network_calibration.json").read_text())
+hp = json.loads((ROOT / "configs" / "best_hparams.json").read_text())
+lb, lb2, dmt = rd("leaderboard_test.csv"), rd("leaderboard_test2.csv"), rd("dm_tests_test.csv")
+dmt2 = rd("dm_tests_test2.csv")
+reg, reg2 = rd("error_regimes_test.csv"), rd("error_regimes_test2.csv")
+lag, cal = rd("error_lag_test.csv"), rd("error_calibration_test.csv")
+worst = rd("error_worst_days_test.csv")
+shift_t, shift_b = rd("domain_shift_target.csv"), rd("domain_shift_bias.csv")
+xc = rd("cross_city.csv")
+blend_w = json.loads((RES / "blend_smogcast_lgbm_weights.json").read_text()) \
+    if (RES / "blend_smogcast_lgbm_weights.json").exists() else {}
+fsig = json.loads((RES / "fire_signal.json").read_text()) if (RES / "fire_signal.json").exists() else {}
+usig = json.loads((RES / "upwind_signal.json").read_text()) if (RES / "upwind_signal.json").exists() else {}
+obs_sum = json.loads((RES / "obs_log_summary.json").read_text()) if (RES / "obs_log_summary.json").exists() else {}
+
+NAMES = {"persistence": "Persistence (last value)", "diurnal": "Same hour yesterday",
+         "climatology": "Climatology (month × hour)", "cams_raw": "CAMS physics forecast (raw)",
+         "cams_mos": "CAMS + statistical correction", "lgbm": "LightGBM (issued weather)",
+         "lgbm_oracle": "LightGBM (oracle weather)*", "lstm": "LSTM", "gru": "GRU", "tcn": "TCN",
+         "transformer": "Temporal Transformer", "smogcast": "SmogCast (proposed)",
+         "blend_smogcast_lgbm": "SmogCast + LightGBM blend"}
+MAIN = list(NAMES)
+NEURAL = ["lstm", "gru", "tcn", "transformer", "smogcast"]
+
+doc = Document()
+st = doc.styles["Normal"]
+st.font.name, st.font.size = "Calibri", Pt(10.5)
+for s in doc.sections:
+    s.left_margin = s.right_margin = Cm(2.2)
+    s.top_margin = s.bottom_margin = Cm(2.0)
+FIGNO = [0]
+TABNO = [0]
+
+
+# ------------------------------------------------------------------ helpers
+def shade(cell, hex_):
+    tc = cell._tc.get_or_add_tcPr()
+    sh = OxmlElement("w:shd")
+    sh.set(qn("w:val"), "clear"), sh.set(qn("w:color"), "auto"), sh.set(qn("w:fill"), hex_)
+    tc.append(sh)
+
+
+def table(rows, header, widths=None, caption=None, bold_rows=()):
+    if caption:
+        TABNO[0] += 1
+        para(f"Table {TABNO[0]}. {caption}", bold=True, size=9)
+    t = doc.add_table(rows=1, cols=len(header))
+    t.style = "Table Grid"
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for i, h in enumerate(header):
+        c = t.rows[0].cells[i]
+        c.text = ""
+        r = c.paragraphs[0].add_run(str(h))
+        r.bold, r.font.size, r.font.color.rgb = True, Pt(8.5), RGBColor(255, 255, 255)
+        shade(c, "1F3864")
+    for k, row in enumerate(rows):
+        cells = t.add_row().cells
+        for i, v in enumerate(row):
+            cells[i].text = ""
+            run = cells[i].paragraphs[0].add_run(str(v))
+            run.font.size = Pt(8.5)
+            run.bold = k in bold_rows
+    if widths:
+        for row in t.rows:
+            for i, w in enumerate(widths):
+                row.cells[i].width = Cm(w)
+    doc.add_paragraph()
+    return t
+
+
+def tidy(text):
+    return text.replace("p = <0.001", "p < 0.001").replace("(<0.001)", "(p < 0.001)")
+
+
+def para(text="", bold=False, italic=False, size=None, align=None):
+    text = tidy(text)
+    p = doc.add_paragraph()
+    r = p.add_run(text)
+    r.bold, r.italic = bold, italic
+    if size:
+        r.font.size = Pt(size)
+    if align is not None:
+        p.alignment = align
+    return p
+
+
+def bullets(items):
+    for t in items:
+        doc.add_paragraph(tidy(t), style="List Bullet")
+
+
+def fig(name, width=16, caption=None):
+    if not (FIG / name).exists():
+        return None
+    doc.add_picture(str(FIG / name), width=Cm(width))
+    doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+    FIGNO[0] += 1
+    if caption:
+        para(f"Figure {FIGNO[0]}. {caption}", italic=True, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
+    return FIGNO[0]
+
+
+def f1(x):
+    return "-" if x is None or pd.isna(x) else f"{x:.1f}"
+
+
+def get(frame, model, h, col="MAE"):
+    if frame is None:
+        return np.nan
+    r = frame[(frame.model == model) & (frame.h == h)]
+    return r.iloc[0][col] if len(r) else np.nan
+
+
+def dm(model, vs, h, frame=None):
+    frame = dmt if frame is None else frame
+    if frame is None:
+        return np.nan, np.nan
+    r = frame[(frame.model == model) & (frame.vs == vs) & (frame.h == h)]
+    return (r.iloc[0].DM, r.iloc[0].p) if len(r) else (np.nan, np.nan)
+
+
+def pstr(p):
+    if pd.isna(p):
+        return "-"
+    return "<0.001" if p < 0.001 else f"{p:.3f}"
+
+
+def best_at(h, frame=lb, pool=None):
+    pool = pool or [m for m in MAIN if m != "lgbm_oracle"]
+    g = frame[(frame.h == h) & frame.model.isin(pool)].sort_values("MAE")
+    return g.iloc[0].model, g.iloc[0].MAE
+
+
+def page_break():
+    doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+
+
+# ------------------------------------------------------------------ numbers used in the text
+mae = {(m, h): get(lb, m, h) for m in MAIN for h in (6, 12, 24)}
+skill = {(m, h): get(lb, m, h, "skill_vs_persistence") for m in MAIN for h in (6, 12, 24)}
+best = {h: best_at(h) for h in (6, 12, 24)}
+has_blend = not pd.isna(mae[("blend_smogcast_lgbm", 24)])
+
+# ------------------------------------------------------------------ cover
+para("National University of Sciences and Technology (NUST)", bold=True, size=12, align=WD_ALIGN_PARAGRAPH.CENTER)
+para("School of Electrical Engineering and Computer Science", size=11, align=WD_ALIGN_PARAGRAPH.CENTER)
+para("CS 419: Deep Learning  |  BSDS-2", size=11, align=WD_ALIGN_PARAGRAPH.CENTER)
+para("Semester Project — Final Report", bold=True, size=15, align=WD_ALIGN_PARAGRAPH.CENTER)
+para("SmogCast: Missingness-Aware, Uncertainty-Calibrated PM2.5 Forecasting for Lahore "
+     "Using Issued Weather Forecasts", bold=True, size=13, align=WD_ALIGN_PARAGRAPH.CENTER)
+para("Topic DL-06 — Urban smog and PM2.5 forecasting", italic=True, align=WD_ALIGN_PARAGRAPH.CENTER)
+table([["Ahmed Ashraf", "532687"], ["Zaid Abbasi", "517866"]], ["Student", "CMS ID"], widths=[6, 4])
+para("Instructor: Prof. Dr. Muhammad Moazam Fraz    Lab Engineer: Ms. Iram Tariq Bhatti",
+     align=WD_ALIGN_PARAGRAPH.CENTER, size=10)
+para("Submission: 28 December 2026", align=WD_ALIGN_PARAGRAPH.CENTER, size=10)
+
+# ------------------------------------------------------------------ abstract
+doc.add_heading("Abstract", level=1)
+cams_gap = mae[("cams_mos", 24)] - best[24][1]
+abstract = (
+    f"We forecast hourly PM2.5 in Lahore 6, 12 and 24 hours ahead, using only information available "
+    f"when the forecast is issued. That includes real archived weather forecasts instead of reanalysis. "
+    f"We curated six years of reference-monitor data with documented quality control, built a "
+    f"two-link calibration chain that turns a low-cost sensor network into a reference-equivalent "
+    f"series after the reference monitor stopped in March 2025, and compared five neural "
+    f"architectures with six non-neural baselines on a chronologically held-out season that "
+    f"includes the record November 2024 smog episode. Our model, SmogCast, combines a GRU-D "
+    f"encoder for monitor outages, a cross-attention decoder over issued weather forecasts, a "
+    f"persistence-residual output and a quantile head. On the 2024-25 test season it reaches "
+    f"MAE {mae[('smogcast', 6)]:.1f} / {mae[('smogcast', 12)]:.1f} / {mae[('smogcast', 24)]:.1f} µg/m³ at "
+    f"+6/+12/+24 h, against {mae[('persistence', 6)]:.1f} / {mae[('persistence', 12)]:.1f} / "
+    f"{mae[('persistence', 24)]:.1f} for persistence and {mae[('cams_mos', 24)]:.0f} for the bias-corrected "
+    f"CAMS physics forecast. A tuned LightGBM baseline is as accurate "
+    f"({mae[('lgbm', 6)]:.1f} / {mae[('lgbm', 12)]:.1f} / {mae[('lgbm', 24)]:.1f}"
+    + ("; no difference is significant at the 5% level)." if all(dm("smogcast", "lgbm", h)[1] > .05 for h in (6, 12, 24))
+       else "; " + ", ".join(f"+{h} h p = {pstr(dm('smogcast', 'lgbm', h)[1])}" for h in (6, 12, 24)) + ")."))
+if has_blend:
+    sig = [h for h in (6, 12, 24) if dm("blend_smogcast_lgbm", "lgbm", h)[1] < .05]
+    abstract += (f" A blend of the two, with its weight chosen on validation only, is the most accurate main "
+                 f"model at every lead ({mae[('blend_smogcast_lgbm', 6)]:.1f} / "
+                 f"{mae[('blend_smogcast_lgbm', 12)]:.1f} / {mae[('blend_smogcast_lgbm', 24)]:.1f})"
+                 + (f", significantly better than LightGBM at {' and '.join(f'+{h} h' for h in sig)}." if sig else "."))
+abstract += (" Controlled ablations, each run with three seeds and tested with Diebold–Mariano tests, "
+             "show that explicit missingness handling and the pinball loss help significantly at every lead, "
+             "and the residual output at short leads. Satellite fire inputs hurt on the 2024-25 season but help "
+             "significantly on 2025-26; upwind Indian monitors help LightGBM significantly on 2025-26, where "
+             "their data are complete. Failure analysis shows the "
+             "dominant error is onset timing: at +24 h "
+             "every learned model tracks the current level and rarely anticipates a jump. We trace this "
+             "to the training data, which contains only two complete November burning seasons. A live "
+             "dashboard issues and scores real forecasts every hour.")
+para(abstract)
+
+# ------------------------------------------------------------------ 1 introduction
+doc.add_heading("1. Introduction", level=1)
+para("Lahore regularly ranks among the most polluted cities in the world. Between October and February, "
+     "hourly PM2.5 routinely exceeds 250 µg/m³, inside the US EPA 'hazardous' band (above 225.4 µg/m³). "
+     "The Punjab government closes schools, restricts traffic and issues health advisories at these "
+     "levels, and these decisions need 6–24 hours of warning. Two facts make the problem harder than a "
+     "textbook time series. First, the city's only long reference-grade record (the US Consulate "
+     "BAM-1020) has large gaps and stopped publishing in March 2025. Second, many published forecasting "
+     "studies feed the model the true future weather (reanalysis), which is not available when a real "
+     "forecast is issued, so their skill is inflated.")
+para("Research questions", bold=True)
+bullets([
+    "RQ1. Do deep sequence models beat strong non-neural baselines (persistence, climatology, the CAMS "
+    "physics model with statistical correction, and gradient-boosted trees) at +6/+12/+24 h, when every "
+    "model sees only information available at issue time?",
+    "RQ2. Which design choices matter? Weather inputs, missingness handling, loss function, fire and "
+    "upwind-pollution inputs, the honest-weather training scheme and the residual output, each tested "
+    "one at a time.",
+    "RQ3. Where and why do the models fail (meteorological regimes, extremes, onset timing), and is the "
+    "uncertainty honest?",
+    "RQ4. Does the model survive change: a new season, a different sensor (the calibrated network) and "
+    "other cities, without retraining?"])
+para("Contributions", bold=True)
+bullets([
+    "A curated, quality-controlled hourly dataset for Lahore (2019–2026) with a datasheet, frozen "
+    "season-based splits and a documented leakage policy.",
+    "A two-link humidity-aware calibration chain that maps a low-cost sensor network to reference "
+    "level, enabling evaluation and live operation after the reference monitor stopped.",
+    "SmogCast, a missingness-aware quantile forecaster, with a full controlled ablation study and "
+    "significance tests against a strong tree baseline.",
+    "An honest-weather protocol: real archived forecasts at test time, with the 'oracle gap' (the "
+    "advantage of using the true future weather) measured explicitly rather than hidden.",
+    "Two physically motivated input families (satellite fire activity and upwind monitors in Indian "
+    "Punjab), with an analysis of when they help and when they hurt.",
+    "A regime-level failure analysis and a live, self-scoring forecast dashboard."])
+
+# ------------------------------------------------------------------ 2 related work
+doc.add_heading("2. Related work", level=1)
+para("Recurrent networks (LSTM [7], GRU [8]) are the standard deep baselines for air-quality series. "
+     "Temporal convolutional networks [9] and attention models [10, 2] are strong alternatives; the Temporal "
+     "Fusion Transformer [2] in particular separates past inputs from known future inputs, as we do. "
+     "GRU-D [1] handles irregular missingness by decaying stale inputs and hidden states toward "
+     "learned defaults; our encoder follows it. Gradient-boosted trees such as LightGBM [6] remain hard "
+     "to beat on tabular forecasting problems, so we tune one as our main baseline rather than "
+     "comparing only with persistence. Quantile (pinball) loss [13] gives prediction intervals "
+     "without assuming a distribution, and proper scoring rules [5] tell us how to evaluate them. "
+     "We compare forecasts with the Diebold–Mariano test [3] using the small-sample correction of "
+     "Harvey et al. [4], and estimate confidence intervals with a block bootstrap [14] that keeps "
+     "within-day autocorrelation. Low-cost optical sensors are known to over-read in humid air; we "
+     "follow the humidity-correction approach of Barkjohn et al. [15]. Weather inputs come from ERA5 "
+     "[11] and archived operational forecasts served by Open-Meteo [16]; fire detections come from "
+     "VIIRS [12]; the physics baseline is the CAMS global forecast [17].")
+
+# ------------------------------------------------------------------ 3 data
+doc.add_heading("3. Data", level=1)
+q = audit["qc_reference"]
+up = audit.get("upwind", {})
+table([
+    ["US Consulate Lahore BAM-1020 (OpenAQ 8664)", "Target (train/val/test)", "2019-05 → 2025-03", f"{q['clean_hours']:,} valid h"],
+    ["Clarity node (OpenAQ 1894641)", "Calibration bridge", "2023-11 → 2026-08", "overlaps both"],
+    ["AirGradient + Hawanama network", "Target (2025-26), live demo", "2025-05 → now",
+     f"{calib['network']['sensors_kept']} sensors kept"],
+    ["Indian Punjab monitors (CPCB, 5 stations)", "Upwind pollution input (A8)", "2018 → now",
+     "gap 2023–24" if up else "-"],
+    ["NASA FIRMS VIIRS active fires", "Fire-transport input (A4)", "2019 → 2025", "upwind-weighted FRP"],
+    ["ERA5 reanalysis (Open-Meteo)", "Past weather; oracle control", "2019 → now", "12 variables"],
+    ["Archived issued forecasts, day-1 lead", "Future weather at test time", "2024-01 → now", "no BLH archived"],
+    ["CAMS global forecast", "Physics baseline", "2022-08 → now", "PM2.5"],
+], ["Source", "Role", "Period", "Size"], widths=[6, 4.2, 3.2, 3], caption="Data sources (all public).")
+
+para("Quality control", bold=True)
+table([["Invalid codes (≤ 0, mostly −999)", q["nonpositive"]], ["Above 1,500 µg/m³", q["above_1500"]],
+       ["Stuck value ≥ 6 h", q["stuck_ge6h"]], ["Isolated single-hour spikes", q["isolated_spikes"]],
+       ["Removed in total", f"{100 * q['removed_share']:.1f}% of {q['raw_hours']:,} raw hours"]],
+      ["Rule (reference monitor)", "Hours removed"], widths=[9, 5], caption="Quality-control rules and counts.")
+g = audit["gaps"]
+para(f"Missingness is substantial and uneven: {g['n_gaps']} gaps (median {g['gap_len_p50']:.0f} h, 95th "
+     f"percentile {g['gap_len_p95']:.0f} h, longest {g['gap_len_max']:,} h). Only about 30% of 2022 is "
+     "valid, and the November peaks of 2021 and 2022 are missing. The same QC rules are applied to the "
+     "five upwind monitors.")
+fig("coverage.png", 15, "Monthly share of valid hourly readings at the reference monitor.")
+fig("seasonal_diurnal.png", 15, "Strong seasonal (Nov–Jan) and diurnal (night-time) structure.")
+
+para("Calibration chain for the low-cost network", bold=True)
+l1, l2 = calib["link1_clarity_to_ref"], calib["link2_network_to_ref"]
+para("Optical sensors under-read in dry air and over-read as humidity grows (hygroscopic growth). We fit "
+     "log1p(ref) = a + b·log1p(x) + c·RH + d·RH² + e·T in two links, each checked on a later, unseen period.")
+table([["Clarity → reference BAM", f"{l1['raw_holdout']['MAE']} / {l1['raw_holdout']['bias']}",
+        f"{l1['calibrated_holdout']['MAE']} / {l1['calibrated_holdout']['bias']}", l1['calibrated_holdout']['n']],
+       ["Network median → calibrated Clarity", f"{l2['raw_holdout']['MAE']} / {l2['raw_holdout']['bias']}",
+        f"{l2['calibrated_holdout']['MAE']} / {l2['calibrated_holdout']['bias']}", l2['calibrated_holdout']['n']]],
+      ["Link", "Raw MAE / bias", "Calibrated MAE / bias", "Holdout hours"], widths=[6, 3.5, 4, 2.5],
+      caption="Calibration accuracy on held-out periods (µg/m³).")
+
+para("Splits and leakage policy", bold=True)
+cs = audit["coverage_by_split"]
+table([[k, {"train": "2019-05 → 2023-06", "val": "2023-07 → 2024-06", "test": "2024-07 → 2025-03"}[k],
+        f"{v['observed']:,}", f"{v['extreme_hours_gt250']:,}", v["mean"]] for k, v in cs.items()] +
+      [["test-2", "2025-07 → 2026-06", "calibrated network", "", ""]],
+      ["Split", "Period", "Valid hours", "Hours > 250", "Mean µg/m³"], widths=[2, 4, 3.4, 2.6, 2.6],
+      caption="Frozen chronological splits (whole seasons, no shuffling).")
+bullets(["Every input at issue time t uses only data available at t. Fire detections are lagged 3 h and "
+         "upwind monitors 2 h, to match their publication delay.",
+         "Gaps are filled causally only (last observation carried forward). Missing targets are masked "
+         "out of the loss and the metrics, never imputed.",
+         "Future weather at test time comes from real forecasts issued about a day earlier. ERA5 at the "
+         "target hour is reported only as an 'oracle' upper bound.",
+         "Normalisation statistics come from the training split; hyper-parameters and blend weights are "
+         "chosen on validation. The test seasons were used once, for the final numbers."])
+
+# ------------------------------------------------------------------ 4 methods
+doc.add_heading("4. Methods", level=1)
+para("Problem. ", bold=True).add_run(
+    "At issue time t we predict log1p PM2.5 at every hour t+1 … t+24 and report the 6/12/24 h leads. "
+    "Each model outputs three quantiles (5%, 50%, 95%); the median is the point forecast and the outer "
+    "pair is a 90% prediction interval.")
+para("Baselines. ", bold=True).add_run(
+    "Persistence; same hour yesterday; climatology (month × hour, training years); the CAMS physics "
+    "forecast, raw and with a log-linear correction fitted on validation; and LightGBM quantile "
+    "regression (one model per lead and quantile) on 9 PM2.5 lags, rolling statistics, current weather "
+    "and the issued weather forecast up to the target hour, early-stopped on validation.")
+para("Neural models. ", bold=True).add_run(
+    "LSTM, GRU, TCN (6 dilated blocks, receptive field 127 h) and a Temporal Transformer encoder–decoder "
+    "share the same inputs (72 h of history), multi-horizon decoder and non-crossing quantile head, so "
+    "differences come from the encoder.")
+para("SmogCast (proposed). ", bold=True).add_run(
+    "Figure 3 shows the architecture. (1) A GRU-D encoder: with mask m and gap length δ, the stale input "
+    "decays toward the training mean, x̂ = m·x + (1−m)(γx·x_last + (1−γx)·μ) with γx = exp(−relu(Wx·δ+bx)), "
+    "and the hidden state decays before each update, h ← γh ⊙ h. With no gaps it is exactly a GRU. "
+    "(2) A cross-attention decoder: each lead k forms a query from its issued weather forecast plus a "
+    "lead embedding, and attends over the 72 encoded past hours. (3) A persistence-residual output: "
+    "the network predicts the change from the last observed value, so at worst it reproduces "
+    "persistence. (4) A non-crossing quantile head (q05 ≤ q50 ≤ q95 through softplus gaps).")
+fig("architecture.png", 16, "SmogCast architecture.")
+para("Loss and honest weather. ", bold=True).add_run(
+    "Training minimises the masked pinball loss in log1p space. Quantiles are invariant to monotone "
+    "transforms, so they map back to µg/m³ exactly. Archived issued forecasts exist only from 2024, so "
+    "models are trained on future ERA5 plus Gaussian noise whose per-variable standard deviation equals "
+    "the measured issued-minus-ERA5 error on the validation period, with fresh noise every batch. At test "
+    "time they receive the real issued forecasts.")
+para("Training protocol. ", bold=True).add_run(
+    "AdamW, batch 256, up to 40 epochs, learning-rate halving on plateau and early stopping on "
+    "validation pinball loss (patience 6). Learning rate, dropout and weight decay were chosen per "
+    "architecture from a 40-run validation sweep (Appendix A). Every neural result is the average of "
+    "3 seeds (quantile averaging); we report the seed spread.")
+para("Evaluation. ", bold=True).add_run(
+    "MAE and RMSE in µg/m³ on observed targets only, with 95% confidence intervals from a day-block "
+    "bootstrap (1,000 resamples). Skill = 1 − MAE / MAE(persistence). Extreme-event recall and F1 for "
+    "hours above 250 µg/m³. Interval coverage (PICP, nominal 90%) and width. Diebold–Mariano tests on "
+    "absolute errors with HAC variance (lag h−1) and the Harvey correction; negative DM means the first "
+    "model is better. All models are scored on exactly the same issue times.")
+if has_blend:
+    para("Blend. ", bold=True).add_run(
+        "Quantile averaging of SmogCast and LightGBM, q = w·q_SmogCast + (1−w)·q_LightGBM, with w chosen "
+        "per lead on validation MAE from {0, 0.1, …, 1} (chosen: "
+        + ", ".join(f"+{h} h: {w}" for h, w in blend_w.items()) + "). Both members also used validation "
+        "for early stopping, so the weight choice is slightly optimistic; the test season was not used.")
+
+# ------------------------------------------------------------------ 5 results
+doc.add_heading("5. Results", level=1)
+doc.add_heading("5.1 Test season 2024-25 (reference monitor)", level=2)
+rows, bold = [], []
+for m in MAIN:
+    for h in (6, 12, 24):
+        r = lb[(lb.model == m) & (lb.h == h)]
+        if not len(r):
+            continue
+        r = r.iloc[0]
+        if m in ("smogcast", "blend_smogcast_lgbm"):
+            bold.append(len(rows))
+        rows.append([NAMES[m] if h == 6 else "", f"+{h}", f"{r.MAE:.1f} [{r.MAE_lo:.0f}–{r.MAE_hi:.0f}]",
+                     f"{r.RMSE:.1f}", f"{100 * r.skill_vs_persistence:+.0f}%", f"{r.ext_F1:.2f}",
+                     "-" if pd.isna(r.get("PICP")) else f"{100 * r.PICP:.0f}%"])
+table(rows, ["Model", "Lead", "MAE [95% CI]", "RMSE", "Skill", "Extreme F1", "90% PI cover"],
+      widths=[4.8, 1.1, 3.2, 1.5, 1.4, 1.7, 2.0], bold_rows=bold,
+      caption="Test-season accuracy. Neural models: 3-seed ensembles. *Oracle = true future weather (not "
+              "available in practice), shown as an upper bound.")
+fig("leaderboard_test.png", 16, "Test-season MAE with 95% bootstrap confidence intervals.")
+para("Findings (RQ1)", bold=True)
+items = [f"Every learned model beats every naive and physics baseline by a wide margin. At +24 h the best "
+         f"model ({NAMES[best[24][0]]}, {best[24][1]:.1f}) is {mae[('persistence', 24)] - best[24][1]:.0f} µg/m³ "
+         f"better than persistence and {cams_gap:.0f} µg/m³ better than corrected CAMS."]
+d6, p6 = dm("smogcast", "lgbm", 6)
+d24, p24 = dm("smogcast", "lgbm", 24)
+items.append(f"SmogCast is the best single model at +6 h ({mae[('smogcast', 6)]:.1f} vs LightGBM "
+             f"{mae[('lgbm', 6)]:.1f}), but the difference is not significant (DM p = {pstr(p6)}). At +24 h "
+             f"LightGBM is ahead ({mae[('lgbm', 24)]:.1f} vs {mae[('smogcast', 24)]:.1f}; p = {pstr(p24)}). "
+             "A well-tuned tree model with the same inputs is a genuinely strong baseline here.")
+items.append(f"Among the neural encoders, the recurrent ones (GRU {mae[('gru', 24)]:.1f}, SmogCast) beat "
+             f"TCN ({mae[('tcn', 24)]:.1f}) and the Transformer ({mae[('transformer', 24)]:.1f}) at +24 h. "
+             "A likely reason is the training-set size (about 24,000 hours), on which attention-only models "
+             "tend to overfit; the Transformer also has the most parameters (Appendix A).")
+if has_blend:
+    db, pb = dm("blend_smogcast_lgbm", "lgbm", 24)
+    db6, pb6 = dm("blend_smogcast_lgbm", "lgbm", 6)
+    items.append(f"The blend is the most accurate forecaster at every lead "
+                 f"({mae[('blend_smogcast_lgbm', 6)]:.1f} / {mae[('blend_smogcast_lgbm', 12)]:.1f} / "
+                 f"{mae[('blend_smogcast_lgbm', 24)]:.1f}). Its gain over LightGBM is significant at +6 h "
+                 f"(p = {pstr(pb6)}) and {'significant' if pb < .05 else 'not significant'} at +24 h "
+                 f"(p = {pstr(pb)}). The two model families make partly different errors.")
+items.append(f"The oracle-weather LightGBM is only {mae[('lgbm', 24)] - mae[('lgbm_oracle', 24)]:.1f} µg/m³ better "
+             "at +24 h than the honest one: at day-1 lead, the weather-forecast error costs little (see A6).")
+bullets(items)
+
+para("Significance tests", bold=True)
+rows = []
+for m in ["persistence", "cams_mos", "lstm", "gru", "tcn", "transformer", "smogcast", "blend_smogcast_lgbm"]:
+    cells = []
+    for h in (6, 12, 24):
+        d, p = dm(m, "lgbm", h)
+        cells.append("-" if pd.isna(d) else f"{d:+.1f} ({pstr(p)})")
+    if any(c != "-" for c in cells):
+        rows.append([NAMES[m]] + cells)
+table(rows, ["Model vs LightGBM", "+6 h DM (p)", "+12 h DM (p)", "+24 h DM (p)"], widths=[6, 3.3, 3.3, 3.3],
+      caption="Diebold–Mariano tests against LightGBM on the test season (negative = better than LightGBM).")
+
+doc.add_heading("5.2 Uncertainty", level=2)
+para(f"SmogCast's 90% intervals cover {100 * get(lb, 'smogcast', 24, 'PICP'):.0f}% of test hours at +24 h "
+     f"(LightGBM {100 * get(lb, 'lgbm', 24, 'PICP'):.0f}%, GRU {100 * get(lb, 'gru', 24, 'PICP'):.0f}%). "
+     "Overall coverage is close to nominal, but the calibration-by-level figure in Section 7 shows that "
+     "this hides a level-dependent error: "
+     "in clean air the lower quantile is too high, and above 250 µg/m³ far more than 5% of observations "
+     "fall above the upper quantile. The intervals are calibrated on average but too narrow at the "
+     "extremes, which matters for health warnings (Section 7).")
+if cal is not None:
+    cb = cal[cal.h == 24].set_index(["model", "band"])
+    try:
+        para(f"Still, SmogCast is clearly the best-calibrated of the three. Above 250 µg/m³, "
+             f"{100 * cb.loc[('smogcast', '>250')].above_q95:.0f}% of observations escape its upper bound, "
+             f"against {100 * cb.loc[('lgbm', '>250')].above_q95:.0f}% for LightGBM and "
+             f"{100 * cb.loc[('gru', '>250')].above_q95:.0f}% for GRU. In clean air (< 55), "
+             f"{100 * cb.loc[('smogcast', '<55')].below_q05:.0f}% fall below its lower bound, against "
+             f"{100 * cb.loc[('lgbm', '<55')].below_q05:.0f}% for LightGBM. Equal median accuracy, but "
+             f"more honest uncertainty at the levels where decisions are made.")
+    except KeyError:
+        pass
+
+doc.add_heading("5.3 Season 2025-26 on the calibrated network (frozen models)", level=2)
+if lb2 is not None:
+    rows = []
+    for m in MAIN:
+        if m == "lgbm_oracle":
+            continue
+        r6, r24 = get(lb2, m, 6), get(lb2, m, 24)
+        if not pd.isna(r24):
+            rows.append([NAMES[m], f1(r6), f1(get(lb2, m, 12)), f1(r24),
+                         f"{100 * get(lb2, m, 24, 'skill_vs_persistence'):+.0f}%"])
+    table(rows, ["Model", "MAE +6 h", "MAE +12 h", "MAE +24 h", "Skill +24 h"], widths=[6, 2.4, 2.4, 2.4, 2.4],
+          caption="Season 2025-26: target is the calibrated network median; no model was retrained.")
+    fig("leaderboard_test2.png", 16, "Season 2025-26 MAE with 95% bootstrap confidence intervals.")
+if shift_t is not None:
+    s = shift_t.set_index(shift_t.columns[0])
+    ca, cb = s.columns[0], s.columns[1]
+    para(f"The learned models keep a large lead over persistence at +6 and +12 h, but at +24 h the "
+         f"advantage almost disappears (persistence {get(lb2, 'persistence', 24):.1f}; best main model "
+         f"{best_at(24, lb2)[1]:.1f}). Table {TABNO[0] + 1} explains why. The network target is a median of "
+         f"about 20 sensors, which is much smoother than a single monitor (hour-to-hour change in log PM2.5: "
+         f"{float(s.loc['std_dlog_1h', cb]):.2f} vs {float(s.loc['std_dlog_1h', ca]):.2f}; 24-h autocorrelation "
+         f"{float(s.loc['acf_lag24', cb]):.2f} vs {float(s.loc['acf_lag24', ca]):.2f}), so 'no change' is a much "
+         f"harder baseline. The season was also cleaner (mean {float(s.loc['mean', cb]):.0f} vs "
+         f"{float(s.loc['mean', ca]):.0f} µg/m³; it also includes April–June), and the frozen models "
+         f"over-predict it.")
+    rows = [[k.replace("_", " "), f"{float(s.loc[k, ca]):.3f}" if float(s.loc[k, ca]) < 10 else f"{float(s.loc[k, ca]):.0f}",
+             f"{float(s.loc[k, cb]):.3f}" if float(s.loc[k, cb]) < 10 else f"{float(s.loc[k, cb]):.0f}"]
+            for k in ["hours_observed", "mean", "median", "p95", "share_gt250", "std_dlog_1h", "std_dlog_24h",
+                      "acf_lag1", "acf_lag24"]]
+    table(rows, ["Target property", ca, cb], widths=[5, 4.5, 4.5],
+          caption="Why persistence is stronger in 2025-26: properties of the two target series.")
+    if shift_b is not None:
+        b24 = shift_b[shift_b.h == 24]
+        rows = []
+        for m in ["persistence", "lgbm", "gru", "smogcast", "blend_smogcast_lgbm"]:
+            a_ = b24[(b24.model == m) & (b24.split == "test")]
+            b_ = b24[(b24.model == m) & (b24.split == "test2")]
+            if len(a_) and len(b_):
+                rows.append([NAMES[m], f"{a_.iloc[0].bias:+.1f}", f"{b_.iloc[0].bias:+.1f}"])
+        table(rows, ["Model", "Bias +24 h, 2024-25", "Bias +24 h, 2025-26"], widths=[6, 4, 4],
+              caption="Mean error (forecast − observed, µg/m³): under-prediction on the reference "
+                      "monitor turns into over-prediction on the cleaner, smoother network season.")
+
+# ------------------------------------------------------------------ 6 ablations
+doc.add_heading("6. Controlled ablations (RQ2)", level=1)
+para("Each row changes exactly one factor of SmogCast; data, splits, hyper-parameters and the three "
+     "seeds are identical. The table gives MAE as mean ± standard deviation over seeds; differences "
+     "quoted in the text and the p-values (Diebold–Mariano, +24 h, against full SmogCast) refer to the "
+     "3-seed ensembles.")
+ABL = [("smogcast", "SmogCast (full)"), ("abl_A1_no_weather", "A1 − weather inputs"),
+       ("abl_A2_no_missingness", "A2 − missingness handling (mask, δ, decay)"),
+       ("abl_A3_mse_loss", "A3 MSE loss instead of pinball"), ("abl_A3_huber_loss", "A3 Huber loss"),
+       ("abl_A4_fire", "A4 + upwind fire-radiative power"),
+       ("abl_A6_clean_train", "A6 train on clean ERA5 (no noise)"),
+       ("abl_A6_oracle_test", "A6 oracle weather at test*"),
+       ("abl_A7_no_residual", "A7 − persistence-residual output"),
+       ("abl_A8_upwind", "A8 + Indian Punjab upwind monitors"),
+       ("imp_tail_weight2", "Fix: tail-weighted loss (×3 above 250)"),
+       ("imp_winter_oversample", "Fix: winter oversampling")]
+rows = []
+for tag, label in ABL:
+    g = lb[lb.model == tag].set_index("h")
+    if g.empty:
+        continue
+
+    def cell(h):
+        r = g.loc[h]
+        sd = f" ± {r.MAE_seed_sd:.1f}" if "MAE_seed_sd" in g and pd.notna(r.get("MAE_seed_sd")) else ""
+        return f"{r.MAE_seed_mean if pd.notna(r.get('MAE_seed_mean')) else r.MAE:.1f}{sd}"
+    _, pv = dm(tag, "smogcast", 24)
+    rows.append([label, cell(6), cell(12), cell(24), f"{g.loc[24].ext_F1:.2f}",
+                 "-" if tag == "smogcast" else pstr(pv), f1(get(lb2, tag, 24))])
+table(rows, ["Configuration", "+6 h", "+12 h", "+24 h", "Ext. F1 +24", "DM p +24", "2025-26 +24 h"],
+      widths=[5.4, 2.0, 2.0, 2.0, 1.6, 1.5, 1.9], bold_rows=(0,),
+      caption="Ablations of SmogCast on the test season (and the 2025-26 season, last column).")
+
+
+def delta(tag, h=24):
+    return get(lb, tag, h) - get(lb, "smogcast", h)
+
+
+ab_text = []
+if not pd.isna(get(lb, "abl_A2_no_missingness", 24)):
+    ab_text.append(f"A2 Missingness handling helps at every lead (+{delta('abl_A2_no_missingness'):.1f} µg/m³ "
+                   f"at +24 h without it, p = {pstr(dm('abl_A2_no_missingness', 'smogcast', 24)[1])}). It "
+                   "matters most right after outages (Section 7).")
+if not pd.isna(get(lb, "abl_A7_no_residual", 24)):
+    ab_text.append(f"A7 The residual output is one of the largest gains at short leads (+6 h: "
+                   f"{get(lb, 'abl_A7_no_residual', 6):.1f} without it vs {get(lb, 'smogcast', 6):.1f}, p = "
+                   f"{pstr(dm('abl_A7_no_residual', 'smogcast', 6)[1])}); at +24 h the benefit is smaller and "
+                   f"not significant (p = {pstr(dm('abl_A7_no_residual', 'smogcast', 24)[1])}), as expected "
+                   "once the last observation stops being informative.")
+if not pd.isna(get(lb, "abl_A3_mse_loss", 24)):
+    ab_text.append(f"A3 Pinball loss beats MSE (+{delta('abl_A3_mse_loss'):.1f}) and Huber "
+                   f"(+{delta('abl_A3_huber_loss'):.1f}). MSE chases the heavy tail, which raises extreme "
+                   "recall but costs accuracy elsewhere, and it gives no intervals.")
+if not pd.isna(get(lb, "abl_A1_no_weather", 24)):
+    ab_text.append(f"A1 Weather inputs help at +6 h ({get(lb, 'abl_A1_no_weather', 6):.1f} without vs "
+                   f"{get(lb, 'smogcast', 6):.1f}) but not at +24 h ({delta('abl_A1_no_weather'):+.1f}, p = "
+                   f"{pstr(dm('abl_A1_no_weather', 'smogcast', 24)[1])}). A day-ahead forecast of wind and "
+                   "humidity does not carry enough information about boundary-layer collapse, the main "
+                   "driver of night-time peaks, which the archived forecasts do not include."
+                   + (f" On 2025-26 the model without weather is even better "
+                      f"({get(lb2, 'abl_A1_no_weather', 24):.1f} vs {get(lb2, 'smogcast', 24):.1f}): the weather "
+                      f"pathway may tie predictions to the level-weather relationship of the reference years, "
+                      f"which shifted on the cleaner, smoother network season (a hypothesis, not tested here)."
+                      if get(lb2, 'abl_A1_no_weather', 24) < get(lb2, 'smogcast', 24) else ""))
+if not pd.isna(get(lb, "abl_A6_oracle_test", 24)):
+    ab_text.append(f"A6 With matched-noise training, swapping the issued forecast for the true weather at test "
+                   f"time changes MAE by only {delta('abl_A6_oracle_test'):+.1f}: the oracle gap is closed. "
+                   f"Training on clean ERA5 instead is slightly worse ({delta('abl_A6_clean_train'):+.1f}), but "
+                   f"not significantly (p = {pstr(dm('abl_A6_clean_train', 'smogcast', 24)[1])}), and for "
+                   f"LightGBM the clean-trained version is about the same ({get(lb, 'lgbm_cleantrain', 24):.1f} vs "
+                   f"{get(lb, 'lgbm', 24):.1f}). Day-1 weather forecasts are accurate enough that matching their "
+                   "error during training matters less than we expected; the honest test protocol is what "
+                   "matters, and with it the oracle gap is small for every model.")
+if not pd.isna(get(lb, "abl_A4_fire", 24)):
+    ab_text.append(f"A4 Adding upwind fire-radiative power changes +24 h MAE by {delta('abl_A4_fire'):+.1f} "
+                   f"(p = {pstr(dm('abl_A4_fire', 'smogcast', 24)[1])}) on the test season and by "
+                   f"{get(lb2, 'abl_A4_fire', 24) - get(lb2, 'smogcast', 24):+.1f} in 2025-26 (p = {pstr(dm('abl_A4_fire', 'smogcast', 24, dmt2)[1])})."
+                   + (f" Why the sign flips: mean November fire activity in Indian Punjab/Haryana (log FRP, "
+                      f"48 h) was {min(fsig['nov_mean_log_frp48_india_by_year'].values()):.1f} in "
+                      f"{min(fsig['nov_mean_log_frp48_india_by_year'], key=fsig['nov_mean_log_frp48_india_by_year'].get)}, the lowest of "
+                      f"all years, while Lahore recorded its worst November on record; the fire-pollution relation "
+                      f"learned from 2019-22 did not hold in the test season; the 2025-26 improvement suggests it held again." if fsig else "")
+                   + (f" Raw 48-h fire activity in Indian Punjab/Haryana correlates "
+                      f"{fsig['fire_frp48_india_punjab_haryana']:.2f} with Lahore PM2.5 24 h later, but our "
+                      f"wind-aligned version correlates {fsig['fire_upwind_india_punjab_haryana']:.2f}: in the "
+                      f"calm, shifting winds of the smog season a 24-h mean wind direction does not describe "
+                      f"transport. A trajectory model (e.g. HYSPLIT back-trajectories) would be the principled "
+                      f"replacement." if fsig else ""))
+if not pd.isna(get(lb, "abl_A8_upwind", 24)):
+    ab_text.append(f"A8 The Indian Punjab monitors are missing from OpenAQ for all of 2023–24, so on the "
+                   f"2024-25 test season this row is a robustness check: the model must cope when the "
+                   f"input is absent ({delta('abl_A8_upwind'):+.1f} µg/m³). In 2025-26, where the input is "
+                   f"available, +24 h MAE changes by "
+                   f"{get(lb2, 'abl_A8_upwind', 24) - get(lb2, 'smogcast', 24):+.1f} (p = {pstr(dm('abl_A8_upwind', 'smogcast', 24, dmt2)[1])})."
+                   + (f" The reason is visible in the data: in 2025-26 the upwind median correlates "
+                      f"{usig['upwind_median_vs_lahore_24h_later']:.2f} with Lahore 24 h later, whereas "
+                      f"Lahore's own current value correlates {usig['lahore_now_vs_lahore_24h_later']:.2f}. "
+                      f"The upwind stations also appear in only "
+                      f"{100 * usig['upwind_coverage_by_split']['train']:.0f}% of training hours and "
+                      f"{100 * usig['upwind_coverage_by_split']['val']:.0f}% of validation hours, so the "
+                      f"model has little chance to learn when to trust them." if usig else ""))
+if not pd.isna(get(lb, "imp_tail_weight2", 24)):
+    ab_text.append(f"Fixes. Up-weighting hours above 250 raises extreme recall "
+                   f"({get(lb, 'smogcast', 24, 'ext_recall'):.2f} → {get(lb, 'imp_tail_weight2', 24, 'ext_recall'):.2f}) "
+                   f"but worsens MAE by {delta('imp_tail_weight2'):.1f}: a direct accuracy-versus-warning "
+                   "trade-off that a health agency would need to choose. Oversampling winter has no "
+                   "significant effect.")
+bullets(ab_text)
+for name, lab in (("lgbm_fire", "LightGBM + fire"), ("lgbm_upwind", "LightGBM + upwind monitors")):
+    if not pd.isna(get(lb, name, 24)) or not pd.isna(get(lb2, name, 24)):
+        _, p1 = dm(name, "lgbm", 24)
+        _, p2 = dm(name, "lgbm", 24, dmt2)
+        para(f"{lab}: +24 h MAE {f1(get(lb, name, 24))} on 2024-25 (vs {f1(get(lb, 'lgbm', 24))}, DM p = "
+             f"{pstr(p1)}) and {f1(get(lb2, name, 24))} on 2025-26 (vs {f1(get(lb2, 'lgbm', 24))}, p = {pstr(p2)}; "
+             f"persistence {f1(get(lb2, 'persistence', 24))}).", size=9.5)
+if not pd.isna(get(lb2, "lgbm_upwind", 24)):
+    para("Interpretation: where the upwind monitors are actually available (2025-26), they significantly "
+         "improve LightGBM at +24 h and move it clearly below persistence. Where they are missing (2024-25), "
+         "both models pay a small price (significant at +6 and +12 h) for having been trained with an input "
+         "that later disappears. "
+         "Regional transport information is useful, but only with a reliable live feed, which the public "
+         "archive did not provide for 2023–24.", size=9.5)
+
+# ------------------------------------------------------------------ 7 failure analysis
+doc.add_heading("7. Failure and error analysis (RQ3)", level=1)
+para("Hours are tagged by regime using only observed weather and PM2.5; the tags never feed the models. "
+     "MAE in µg/m³ at +24 h.")
+RN = {"all": "All hours", "stagnation": "Stagnation (low wind, shallow boundary layer)",
+      "humid_night_fog": "Humid night / fog", "rain_washout": "Rain washout", "daytime_mixing": "Daytime mixing",
+      "fireworks_night": "Fireworks nights", "post_outage": "First hours after a sensor outage",
+      "rapid_onset": "Rapid onset (rise > 100 in 24 h)", "rapid_clearing": "Rapid clearing (fall > 100)",
+      "extreme_gt250": "Observed > 250 µg/m³"}
+if reg is not None:
+    r24 = reg[reg.h == 24]
+    models = [m for m in ("persistence", "lgbm", "gru", "smogcast", "blend_smogcast_lgbm") if m in set(r24.model)]
+    rows = []
+    for k, labl in RN.items():
+        g = r24[r24.regime == k].set_index("model")
+        if g.empty and k != "all":
+            continue
+        if k == "all":
+            rows.append([labl, ""] + [f1(get(lb, m, 24)) for m in models])
+            continue
+        rows.append([labl, str(int(g.n.max()))] + [f"{g.loc[m].MAE:.0f}" if m in g.index else "-" for m in models])
+    table(rows, ["Regime", "n"] + [NAMES[m].split(" (")[0] for m in models],
+          widths=[5.2, 1.1] + [2.1] * len(models), caption="Test-season +24 h MAE by regime.")
+fig("error_regimes_h24.png", 15, "+24 h MAE by meteorological regime, test season 2024-25.")
+lag24 = lag[(lag.h == 24) & lag.model.isin(["lgbm", "gru", "smogcast"])] if lag is not None else None
+lagtxt = (", ".join(f"{NAMES[r.model].split(' (')[0]} {int(r.lag_hours)} h" for r in lag24.itertuples())
+          if lag24 is not None and len(lag24) else "")
+c24 = cal[(cal.h == 24) & (cal.model == "smogcast")].set_index("band") if cal is not None else None
+fail = [
+    "Onset timing is the dominant failure. For each model we find the time shift that maximises the "
+    "correlation between its +24 h forecast and the observations: " + lagtxt + ". The models follow "
+    "the current level well but rarely anticipate a jump a day ahead, so rapid-onset hours carry the "
+    "largest errors of any regime.",
+]
+if c24 is not None and ">250" in c24.index:
+    fail.append(f"Extremes are under-predicted and their intervals are too narrow. Above 250 µg/m³, "
+                f"{100 * (1 - c24.loc['>250'].below_q50):.0f}% of observations lie above SmogCast's median and "
+                f"{100 * c24.loc['>250'].above_q95:.0f}% above its 95% quantile (nominal 5%). In clean air "
+                f"(< 55) the median is too high ({100 * c24.loc['<55'].below_q50:.0f}% of observations below "
+                f"it). The model shrinks toward the middle of the training distribution.")
+fail += [
+    "Root cause: data, not architecture. The training period contains only two complete November "
+    "burning peaks (2019 and 2020; 2021 and 2022 are largely missing), while the test season contains "
+    "the record November 2024 episode. No architecture can learn the size of a peak it has never seen. "
+    "Adding fire (A4) and upwind (A8) information, which describe the cause of the peaks, is the "
+    "principled response; Section 6 reports what it achieved.",
+    "Where SmogCast helps most: the first hours after sensor outages and daytime mixing hours, "
+    "consistent with the GRU-D decay and the residual output. Outage hours are few, so this is "
+    "suggestive rather than conclusive.",
+]
+bullets(fail)
+fig("calibration_bands_h24.png", 15, "Interval calibration by pollution level (+24 h): too narrow at the extremes.")
+if worst is not None:
+    w = worst.head(8)
+    rows = [[str(r.day)[:10], f"{r.MAE:.0f}", f"{r.bias:+.0f}"] +
+            ([f"{getattr(r, 'w_relative_humidity_2m'):.0f}%"] if hasattr(r, "w_relative_humidity_2m") else [])
+            for r in w.itertuples()]
+    hdr = ["Day", "SmogCast MAE", "Bias"] + (["RH"] if "w_relative_humidity_2m" in w else [])
+    table(rows, hdr, widths=[3.5, 3, 3] + ([2.5] if len(hdr) == 4 else []),
+          caption=f"The eight worst test days (+24 h); {sum(str(r.day)[5:7] == '11' for r in w.itertuples())} "
+                  f"of them fall in the crop-burning weeks of November 2024, the rest on humid "
+                  f"December–January days.")
+fig("test_episode_h24.png", 16, "The record November 2024 episode: +24 h forecasts with the 90% interval.")
+if reg2 is not None:
+    g2 = reg2[reg2.h == 24].pivot_table(index="regime", columns="model", values="MAE")
+    n2 = reg2[reg2.h == 24].groupby("regime").n.max()
+    if {"smogcast", "persistence"} <= set(g2.columns) and "post_outage" in g2.index:
+        para(f"On 2025-26 the picture changes in two instructive ways. Rapid onsets and clearings are still the "
+             f"hardest regimes, but persistence now beats every learned model during stagnation "
+             f"({g2.loc['stagnation', 'persistence']:.0f} vs SmogCast {g2.loc['stagnation', 'smogcast']:.0f}) and "
+             f"right after network outages ({g2.loc['post_outage', 'persistence']:.0f} vs "
+             f"{g2.loc['post_outage', 'smogcast']:.0f}; only {int(n2['post_outage'])} hours). The second is a "
+             f"direct consequence of the GRU-D design: during a gap the encoder decays toward the training-"
+             f"period mean, which is the higher level of the reference years, so under a level shift the "
+             f"decay pulls forecasts the wrong way. Decaying toward a recent local mean would fix this.",
+             size=9.5)
+    fig("error_regimes_h24_test2.png", 15, "+24 h MAE by regime, season 2025-26 (calibrated network).")
+
+doc.add_heading("7.1 Other cities without retraining (RQ4)", level=2)
+if xc is not None:
+    rows = []
+    for city in ("islamabad", "peshawar", "karachi"):
+        for m in ("persistence", "diurnal", "lgbm", "gru", "smogcast"):
+            r = xc[(xc.city == city) & (xc.model == m)].set_index("h")
+            if len(r):
+                rows.append([city.title() if m == "persistence" else "", NAMES.get(m, m).split(" (")[0],
+                             f1(r.loc[6].MAE), f1(r.loc[12].MAE), f1(r.loc[24].MAE)])
+    table(rows, ["City", "Model", "MAE +6 h", "MAE +12 h", "MAE +24 h"], widths=[2.5, 5.5, 2.5, 2.5, 2.5],
+          caption="Zero-shot transfer of Lahore-trained models to other US Consulate monitors.")
+    sm = xc[(xc.model == "smogcast") & (xc.h == 24)].set_index("city").MAE
+    lg = xc[(xc.model == "lgbm") & (xc.h == 24)].set_index("city").MAE
+    pe = xc[(xc.model == "persistence") & (xc.h == 24)].set_index("city").MAE
+    para(f"SmogCast transfers better than LightGBM to the inland northern cities (Islamabad "
+         f"{sm.get('islamabad', np.nan):.1f} vs {lg.get('islamabad', np.nan):.1f}; Peshawar "
+         f"{sm.get('peshawar', np.nan):.1f} vs {lg.get('peshawar', np.nan):.1f} at +24 h), plausibly because the "
+         f"tree model's splits encode Lahore's absolute levels. The neural models fail in coastal Karachi "
+         f"(SmogCast {sm.get('karachi', np.nan):.1f} vs persistence {pe.get('karachi', np.nan):.1f}), where sea "
+         f"breezes, not winter inversions, control pollution, a regime absent from the training data; "
+         f"LightGBM stays close to persistence there ({lg.get('karachi', np.nan):.1f}).")
+
+# ------------------------------------------------------------------ 8 prototype
+doc.add_heading("8. Prototype: live forecast dashboard", level=1)
+para("A FastAPI service (app/server.py) issues a forecast every hour from live inputs: the median of "
+     "about 20 low-cost sensors (OpenAQ API), calibrated with the chain above, and the current Open-Meteo "
+     "forecast. It uses the frozen 3-seed SmogCast ensemble. Every forecast is written to a log when it is "
+     "issued and scored automatically once its target hour has been measured, so the track record cannot "
+     "be cherry-picked.")
+fig("dashboard.png", 14, "The live dashboard (screenshot).")
+sc = LIVE / "scored.csv"
+if sc.exists():
+    s = pd.read_csv(sc, parse_dates=["issued", "valid"])
+    s = s[s.model.astype(str).str.startswith("smogcast")]
+    if len(s):
+        rows = []
+        for lead in (6, 12, 24):
+            g = s[s.lead == lead]
+            if len(g):
+                rows.append([f"+{lead} h", len(g), f"{np.mean(np.abs(g.q50 - g.y)):.1f}",
+                             f"{np.mean(np.abs(g.persistence - g.y)):.1f}",
+                             f"{100 * np.mean((g.y >= g.q05) & (g.y <= g.q95)):.0f}%"])
+        if rows:
+            table(rows, ["Lead", "Forecasts scored", "SmogCast MAE", "Persistence MAE", "90% interval cover"],
+                  widths=[2, 3, 3, 3, 3.5],
+                  caption=f"Live, prospective track record ({s.issued.min():%d %b} – {s.issued.max():%d %b %Y}).")
+            para("These numbers are prospective and small, so they are reported as is, without significance "
+                 "claims.", italic=True, size=9)
+doc.add_heading("8.1 Supplementary local observation log", level=2)
+if obs_sum.get("entries", 0):
+    para(f"The team kept a log of {obs_sum['entries']} observations over {obs_sum['days']} days "
+         f"(visibility, smoke smell, fog, visible burning, phone-app readings; protocol in "
+         f"docs/OBSERVATION_LOG.md). Each entry is compared with the measured PM2.5 and with the forecast "
+         f"SmogCast issued at least 6 hours earlier.")
+    med = obs_sum.get("median_measured_by_visibility", {})
+    if med:
+        table([[k, obs_sum["n_by_visibility"].get(k, 0), f"{v:.0f}"] for k, v in med.items()],
+              ["Reported visibility", "Entries", "Median measured PM2.5"], widths=[5, 3, 5],
+              caption="Do human observations agree with the calibrated network?")
+    ci = obs_sum.get("forecast_interval_coverage")
+    if ci:
+        para(f"Forecasts issued ≥ 6 h before an observation: median MAE {ci['mae_median']} µg/m³, 90% interval "
+             f"contained the measurement in {100 * ci['coverage']:.0f}% of {ci['n']} cases.")
+    fig("obs_log.png", 14, "Team observations against measured and earlier-forecast PM2.5.")
+else:
+    para("[The observation log has no entries yet. Fill data/local_log/observation_log.csv as described in "
+         "docs/OBSERVATION_LOG.md and re-run this script.]", italic=True)
+
+# ------------------------------------------------------------------ 9 limitations
+doc.add_heading("9. Limitations and ethics", level=1)
+bullets([
+    "One target monitor for training. The 2024-25 test uses the same monitor; 2025-26 uses a calibrated "
+    "network whose absolute level carries residual calibration error (holdout MAE in Table 3).",
+    "Few extreme seasons in training (two complete Novembers). Estimates of extreme-event skill have wide "
+    "uncertainty.",
+    "Archived issued forecasts start in 2024, so training uses noise-perturbed reanalysis; the noise model "
+    "is Gaussian and per-variable, which ignores correlated forecast errors.",
+    "Upwind monitors are missing from the public archive for 2023–24, and 2026 fire data were not yet "
+    "published as yearly files, which limits A4/A8.",
+    "Health use: the model under-predicts extremes. Any public warning should use the upper quantile, "
+    "not the median, and the dashboard says it is a student research prototype.",
+    "All data are public and contain no personal information. The live service makes only read-only "
+    "requests to public APIs."])
+
+# ------------------------------------------------------------------ 10 conclusion
+doc.add_heading("10. Conclusion and future work", level=1)
+para("Under a strict issue-time protocol, deep models beat persistence and a bias-corrected physics model "
+     "by a wide margin, but a carefully tuned gradient-boosted tree is statistically as good at single-"
+     "model level, and a blend of the two is best. The ablations show which design choices earn their "
+     "place (missingness handling, pinball loss, the residual output at short leads) and which do not "
+     "(weather inputs at +24 h). Fire and upwind inputs help only when their data feed is complete, which "
+     "is a lesson about operational data as much as about models. The failure analysis shows that the "
+     "remaining error is mostly "
+     "about the timing and size of burning-season onsets, limited by how few such seasons the record "
+     "contains. Next steps: train jointly on several monitors and cities to see more extreme seasons; "
+     "use the full archived forecast fields (boundary-layer height) once available; add an onset "
+     "classifier whose output is calibrated for warnings; and keep the live track record running "
+     "through the 2026-27 season.")
+
+# ------------------------------------------------------------------ references
+doc.add_heading("References", level=1)
+REFS = [
+    "Z. Che, S. Purushotham, K. Cho, D. Sontag, Y. Liu. Recurrent neural networks for multivariate time "
+    "series with missing values. Scientific Reports 8, 6085, 2018.",
+    "B. Lim, S. Ö. Arık, N. Loeff, T. Pfister. Temporal Fusion Transformers for interpretable multi-horizon "
+    "time series forecasting. International Journal of Forecasting 37(4), 1748–1764, 2021.",
+    "F. X. Diebold, R. S. Mariano. Comparing predictive accuracy. Journal of Business & Economic "
+    "Statistics 13(3), 253–263, 1995.",
+    "D. Harvey, S. Leybourne, P. Newbold. Testing the equality of prediction mean squared errors. "
+    "International Journal of Forecasting 13(2), 281–291, 1997.",
+    "T. Gneiting, A. E. Raftery. Strictly proper scoring rules, prediction, and estimation. Journal of the "
+    "American Statistical Association 102(477), 359–378, 2007.",
+    "G. Ke et al. LightGBM: A highly efficient gradient boosting decision tree. Advances in Neural "
+    "Information Processing Systems 30, 2017.",
+    "S. Hochreiter, J. Schmidhuber. Long short-term memory. Neural Computation 9(8), 1735–1780, 1997.",
+    "K. Cho et al. Learning phrase representations using RNN encoder–decoder for statistical machine "
+    "translation. Proc. EMNLP, 2014.",
+    "S. Bai, J. Z. Kolter, V. Koltun. An empirical evaluation of generic convolutional and recurrent networks "
+    "for sequence modeling. arXiv:1803.01271, 2018.",
+    "A. Vaswani et al. Attention is all you need. Advances in Neural Information Processing Systems 30, 2017.",
+    "H. Hersbach et al. The ERA5 global reanalysis. Quarterly Journal of the Royal Meteorological Society "
+    "146(730), 1999–2049, 2020.",
+    "W. Schroeder, P. Oliva, L. Giglio, I. A. Csiszar. The new VIIRS 375 m active fire detection data "
+    "product: algorithm description and initial assessment. Remote Sensing of Environment 143, 85–96, 2014.",
+    "R. Koenker, G. Bassett. Regression quantiles. Econometrica 46(1), 33–50, 1978.",
+    "H. R. Künsch. The jackknife and the bootstrap for general stationary observations. Annals of "
+    "Statistics 17(3), 1217–1241, 1989.",
+    "K. K. Barkjohn, B. Gantt, A. L. Clements. Development and application of a United States-wide "
+    "correction for PM2.5 data collected with the PurpleAir sensor. Atmospheric Measurement Techniques 14, "
+    "4617–4637, 2021.",
+    "Open-Meteo. Free weather API (historical, previous-runs, air-quality and forecast endpoints). "
+    "https://open-meteo.com, accessed December 2026.",
+    "Copernicus Atmosphere Monitoring Service (CAMS) global atmospheric composition forecasts, via "
+    "Open-Meteo air-quality API, accessed December 2026.",
+    "OpenAQ. Open air quality data platform and AWS open-data archive. https://openaq.org, accessed "
+    "December 2026.",
+]
+for i, r in enumerate(REFS, 1):
+    para(f"[{i}] {r}", size=9)
+
+# ------------------------------------------------------------------ appendices
+doc.add_heading("Appendix A. Selected hyper-parameters", level=1)
+sw = rd("sweep_summary.csv")
+rows = []
+for m, c in hp.items():
+    n = "-"
+    if sw is not None and m in set(sw.model):
+        n = str(int(sw[sw.model == m].params.iloc[0]))
+    rows.append([NAMES.get(m, m).split(" (")[0], c["lr"], c["dropout"], c["wd"], n])
+table(rows, ["Model", "Learning rate", "Dropout", "Weight decay", "Parameters"], widths=[4, 3, 2.5, 3, 3],
+      caption="Chosen on validation pinball loss from the sweep in results/sweep_summary.csv.")
+
+doc.add_heading("Appendix B. Reproducing every number", level=1)
+for t in ["python -m src.fetch_openaq reference / network / cities;  python -m src.fetch_weather era5 / prevrun / cams / fires",
+          "python -m src.network;  python -m src.build_dataset  (writes data/processed/* and results/data_audit.json)",
+          "python -m src.baselines;  bash scripts/sweep.sh;  python -m src.select_hparams",
+          "bash scripts/stage2_final.sh;  bash scripts/stage3_upwind.sh;  bash scripts/stage3_fire.sh",
+          "python -m src.blend;  python -m src.evaluate --split val|test|test2;  python -m src.cross_city eval",
+          "python -m src.error_analysis --split test|test2;  python -m src.shift_analysis;  python -m src.figures",
+          "python -m src.obs_log;  python reports/build_final_report.py"]:
+    para(t, size=9)
+para(f"The processed dataset hash (SHA-256) is {audit['sha256_processed'][:16]}…; code: "
+     "github.com/ahmedashrafk13/lahore-pm25-forecasting (private; access on request).", size=9)
+
+doc.add_heading("Appendix C. AI-use disclosure and contributions", level=1)
+para("AI coding assistance (Claude, Anthropic) was used for implementation and drafting, as the course "
+     "permits. All data are real and public, all numbers in this report are generated by the code from those "
+     "data, and no result was edited by hand. Both team members ran, checked and can explain and modify "
+     "every component.")
+para("[Contribution statement — to be completed by the team: who did data curation, modelling, "
+     "evaluation, prototype and writing.]", italic=True)
+
+out = ROOT / "reports" / "Final_Report_SmogCast_532687_517866.docx"
+doc.save(out)
+print("saved", out, f"({FIGNO[0]} figures, {TABNO[0]} captioned tables)")

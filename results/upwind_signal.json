@@ -1,0 +1,10 @@
+{
+ "upwind_median_vs_lahore_24h_later": 0.6253031687182934,
+ "lahore_now_vs_lahore_24h_later": 0.8548336523971761,
+ "upwind_coverage_by_split": {
+  "train": 0.5684821230290917,
+  "val": 0.0,
+  "test": 0.05701754385964912,
+  "test2": 0.9578767123287671
+ }
+}

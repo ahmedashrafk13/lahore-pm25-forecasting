@@ -58,6 +58,31 @@ on a different sensor network (2025-26) and on three other cities, and it runs l
 * **Interval coverage.** A 90% interval should contain the truth about 90% of the time (PICP).
   Report width too, since a huge interval trivially covers.
 
+## 4b. Part II questions (final results; numbers are in the final report)
+* **"Your model doesn't beat LightGBM. Why is that not a failure?"** Because the comparison is
+  fair: same inputs, same issue times, honest weather, and LightGBM was tuned too. The DM test says
+  SmogCast and LightGBM are statistically tied. Many papers only beat persistence. We show
+  *which* parts of the deep model earn their place (A2, A3, A7), and that SmogCast transfers
+  better to Islamabad and Peshawar than the tree model, which memorises Lahore's levels.
+* **"How was the blend weight chosen? Isn't that test-set tuning?"** No: w per lead is chosen on
+  the *validation* season from {0, 0.1, …, 1}, then frozen (`src/blend.py`,
+  `results/blend_smogcast_lgbm_weights.json`). Quantile averaging keeps q05 ≤ q50 ≤ q95. Caveat:
+  both members also used validation for early stopping, so validation is slightly optimistic.
+* **"Why is persistence so hard to beat at +24 h in 2025-26?"** The target is a median of ~20
+  sensors, which is much smoother than one monitor (`results/domain_shift_target.csv`: smaller
+  hour-to-hour changes, higher 24-h autocorrelation). Smoother series favour "no change". The
+  season was also cleaner, and the frozen models over-predict it (`domain_shift_bias.csv`).
+* **"The Indian monitors should help. Why didn't they (A8)?"** (1) The public archive has no
+  data for 2023–24, so the model saw them only in 2019–22 training and never in validation.
+  (2) Even when present, their correlation with Lahore 24 h later (≈ 0.63) is far below Lahore's
+  own persistence (≈ 0.86), so they add little new information. A negative result, explained.
+* **"Fire features (A4)?"** Upwind-weighted fire radiative power, 48 h sum, lagged 3 h for
+  satellite latency, multiplied by cos(wind direction − bearing to the source region). Know the
+  result from the report and the reason (few complete burning seasons, 2026 fire file missing).
+* **"What is the observation log for?"** A human ground truth: does what we see and smell agree
+  with the calibrated sensors, and did the forecast issued ≥ 6 h earlier call it?
+  (`docs/OBSERVATION_LOG.md`, `src/obs_log.py`). Every entry is real; never back-fill it.
+
 ## 5. Live modifications you must be able to make (commands)
 | Task | How |
 |---|---|
@@ -69,6 +94,9 @@ on a different sensor network (2025-26) and on three other cities, and it runs l
 | Add a new input feature | add a column in `build_dataset.py`, include it in `features.build_problem` |
 | Explain one bad forecast | `python -m src.error_analysis` → worst days table; plot that day |
 | Change the extreme threshold | `EXTREME_THRESHOLD` in `src/config.py` |
+| Add fire or upwind inputs | `--fire` / `--upwind` on `src.train` (and on `src.baselines` for LightGBM) |
+| Re-blend two models | `python -m src.blend --a gru --b lgbm` then `python -m src.evaluate --split test` |
+| Rebuild the final report | `python reports/build_final_report.py` (all numbers come from `results/`) |
 
 ## 6. Honest weaknesses (say them before the examiner does)
 * One reference monitor, so this is a point forecast, not a city map.

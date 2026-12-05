@@ -61,3 +61,11 @@ FIRE_REGIONS = {
     # Pakistani Punjab around Lahore (Sheikhupura, Kasur, Okara, Gujranwala ...)
     "pak_punjab": dict(lat=(29.5, 33.0), lon=(71.5, 74.6)),
 }
+
+# Upwind regulatory monitors in Indian Punjab (CPCB/PPCB, via OpenAQ; hourly since 2018 and live).
+# In the smog season the low-level flow over the Indo-Gangetic plain is mostly easterly, so these
+# stations see the regional plume before (or while) it reaches Lahore. Values are lagged by
+# UPWIND_LAG_H hours so that a reading is only used once it would have been published.
+UPWIND_STATIONS = {"amritsar": 5551, "jalandhar": 5542, "ludhiana": 5569, "patiala": 5544,
+                   "bathinda": 6939}
+UPWIND_LAG_H = 2

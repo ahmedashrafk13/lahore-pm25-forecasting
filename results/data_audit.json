@@ -31,6 +31,83 @@
   "w_v": 0.0,
   "w_ventilation": 0.0861
  },
+ "fires": {
+  "india_punjab_haryana": {
+   "detections": 503590,
+   "bearing_deg": 130.8
+  },
+  "pak_punjab": {
+   "detections": 232577,
+   "bearing_deg": 254.6
+  }
+ },
+ "upwind": {
+  "amritsar": {
+   "location_id": 5551,
+   "coverage": 0.275,
+   "qc": {
+    "raw_hours": 30209,
+    "nonpositive": 1462,
+    "above_1500": 0,
+    "stuck_ge6h": 140,
+    "isolated_spikes": 2,
+    "clean_hours": 28605,
+    "removed_share": 0.0531
+   }
+  },
+  "jalandhar": {
+   "location_id": 5542,
+   "coverage": 0.247,
+   "qc": {
+    "raw_hours": 28498,
+    "nonpositive": 271,
+    "above_1500": 0,
+    "stuck_ge6h": 93,
+    "isolated_spikes": 9,
+    "clean_hours": 28125,
+    "removed_share": 0.0131
+   }
+  },
+  "ludhiana": {
+   "location_id": 5569,
+   "coverage": 0.311,
+   "qc": {
+    "raw_hours": 30420,
+    "nonpositive": 272,
+    "above_1500": 0,
+    "stuck_ge6h": 6,
+    "isolated_spikes": 0,
+    "clean_hours": 30142,
+    "removed_share": 0.0091
+   }
+  },
+  "patiala": {
+   "location_id": 5544,
+   "coverage": 0.24,
+   "qc": {
+    "raw_hours": 28863,
+    "nonpositive": 120,
+    "above_1500": 1,
+    "stuck_ge6h": 111,
+    "isolated_spikes": 5,
+    "clean_hours": 28626,
+    "removed_share": 0.0082
+   }
+  },
+  "bathinda": {
+   "location_id": 6939,
+   "coverage": 0.229,
+   "qc": {
+    "raw_hours": 27191,
+    "nonpositive": 584,
+    "above_1500": 0,
+    "stuck_ge6h": 33,
+    "isolated_spikes": 2,
+    "clean_hours": 26572,
+    "removed_share": 0.0228
+   }
+  }
+ },
  "span": [
   "2019-05-22 00:00:00+00:00",
   "2025-03-04 23:00:00+00:00"
@@ -138,5 +215,5 @@
   "2025-02-01": 0.612,
   "2025-03-01": 0.0
  },
- "sha256_processed": "6e723c239ed89e1edce0928c1d69f79b0661c32e3705a9c2cfd7fc65d0d6fc75"
+ "sha256_processed": "772e7fa5d028bba36d1336e3787467c3948eafc7567eef055b9f410a46e6a048"
 }

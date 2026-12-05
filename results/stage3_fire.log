@@ -1,0 +1,21 @@
+network table: 13272 h, test2 observed 8717 h, hours > 250: 1129
+[A4 s0]   TEST h= 6  MAE 46.7  RMSE 79.5  PICP 0.91  extF1 0.71
+[A4 s0]   TEST h=12  MAE 52.4  RMSE 88.0  PICP 0.90  extF1 0.66
+[A4 s0]   TEST h=24  MAE 55.4  RMSE 92.3  PICP 0.90  extF1 0.64
+[A4 s1]   TEST h= 6  MAE 45.3  RMSE 76.7  PICP 0.91  extF1 0.73
+[A4 s1]   TEST h=12  MAE 50.9  RMSE 84.9  PICP 0.90  extF1 0.68
+[A4 s1]   TEST h=24  MAE 54.5  RMSE 90.7  PICP 0.90  extF1 0.66
+[A4 s2]   TEST h= 6  MAE 46.7  RMSE 79.1  PICP 0.91  extF1 0.70
+[A4 s2]   TEST h=12  MAE 52.9  RMSE 88.2  PICP 0.89  extF1 0.64
+[A4 s2]   TEST h=24  MAE 54.8  RMSE 91.8  PICP 0.90  extF1 0.63
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+  lgbm_fire done
+FIRE DONE

@@ -116,7 +116,9 @@ def main(argv=None):
                     help="tuning run: validation only, the test seasons are not touched")
     ap.add_argument("--loss", default="pinball")
     ap.add_argument("--no-weather", action="store_true")
-    ap.add_argument("--no-fire", action="store_true")
+    ap.add_argument("--no-fire", action="store_true", help="(default; kept for old scripts)")
+    ap.add_argument("--fire", action="store_true", help="add upwind fire-radiative-power inputs (A4)")
+    ap.add_argument("--upwind", action="store_true", help="add Indian Punjab monitor inputs (A8)")
     ap.add_argument("--no-mask", action="store_true")
     ap.add_argument("--no-residual", action="store_true")
     ap.add_argument("--train-weather", default="noisy", choices=["noisy", "oracle"])
@@ -127,7 +129,9 @@ def main(argv=None):
     np.random.seed(a.seed)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
 
-    prob = build_problem(use_weather=not a.no_weather, use_fire=not a.no_fire, use_mask=not a.no_mask)
+    use_fire = a.fire and not a.no_fire
+    prob = build_problem(use_weather=not a.no_weather, use_fire=use_fire, use_mask=not a.no_mask,
+                         use_upwind=a.upwind)
     if a.no_weather:
         a.train_weather, a.test_weather = "oracle", "oracle"   # only calendar in the future window
     kw = {}
@@ -198,7 +202,7 @@ def main(argv=None):
     # never seen in training, model frozen). Same normalisation as training.
     from src.config import PROCESSED
     if not a.sweep and (PROCESSED / "lahore_network_hourly.parquet").exists():
-        p2 = build_problem(use_weather=not a.no_weather, use_fire=not a.no_fire,
+        p2 = build_problem(use_weather=not a.no_weather, use_fire=use_fire, use_upwind=a.upwind,
                            use_mask=not a.no_mask, table="lahore_network_hourly", stats_from=prob)
         t2 = p2.issue_times("test2")
         if len(t2):
