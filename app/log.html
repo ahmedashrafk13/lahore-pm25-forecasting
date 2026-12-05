@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log an observation · SmogCast</title>
+<style>
+  :root { --ink:#1f2937; --muted:#6b7280; --rule:#e5e7eb; --accent:#1d4ed8; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); background:#fff;
+         font:16px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font:600 22px/1.25 Georgia, "Times New Roman", serif; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:18px; }
+  fieldset { border:0; border-top:1px solid var(--rule); margin:0; padding:14px 0 4px; }
+  legend { font-weight:600; font-size:14px; padding:0; }
+  .hint { color:var(--muted); font-size:12px; margin:2px 0 8px; }
+  .opts { display:flex; flex-wrap:wrap; gap:8px; }
+  .opts label { flex:1 1 auto; min-width:44px; min-height:44px; display:flex; align-items:center;
+                justify-content:center; border:1px solid #cbd5e1; border-radius:6px; padding:8px 10px;
+                font-size:15px; cursor:pointer; text-align:center; }
+  .opts input { position:absolute; opacity:0; width:1px; height:1px; }
+  .opts input:checked + span { font-weight:600; }
+  .opts label:has(input:checked) { border-color:var(--ink); background:#f3f4f6; }
+  .opts label:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+  input[type=text], input[type=number], input[type=password], textarea {
+    width:100%; min-height:44px; font:inherit; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; }
+  textarea { min-height:70px; }
+  button { width:100%; min-height:48px; margin-top:18px; font:600 16px/1 inherit; color:#fff;
+           background:var(--ink); border:0; border-radius:6px; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  .msg { margin-top:12px; font-size:14px; }
+  .ok { color:#166534; } .bad { color:#b91c1c; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  td { border-bottom:1px solid var(--rule); padding:5px 4px; vertical-align:top; }
+  .rule { color:var(--muted); font-size:12px; margin-top:18px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Log an observation</h1>
+  <div class="sub">What you see and smell outdoors, right now. The time is filled in automatically.
+    <a href="/">Back to the forecast</a></div>
+
+  <form id="f" novalidate>
+    <fieldset>
+      <legend>Who is observing?</legend>
+      <div class="opts" role="radiogroup">
+        <label><input type="radio" name="observer" value="Ahmed" required><span>Ahmed</span></label>
+        <label><input type="radio" name="observer" value="Zaid"><span>Zaid</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend><label for="area">Where are you?</label></legend>
+      <div class="hint">Neighbourhood, e.g. Johar Town, Gulberg. If not in Lahore, write the city.</div>
+      <input type="text" id="area" name="area" maxlength="60" autocomplete="off" required>
+    </fieldset>
+
+    <fieldset>
+      <legend>How far can you see clearly?</legend>
+      <div class="opts" role="radiogroup">
+        <label><input type="radio" name="visibility" value="clear"><span>Clear<br><small>&gt; 5 km</small></span></label>
+        <label><input type="radio" name="visibility" value="hazy"><span>Hazy<br><small>1–5 km</small></span></label>
+        <label><input type="radio" name="visibility" value="smog"><span>Smog<br><small>&lt; 1 km</small></span></label>
+        <label><input type="radio" name="visibility" value="severe"><span>Severe<br><small>&lt; 200 m</small></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Burning smell outdoors?</legend>
+      <div class="opts" role="radiogroup">
+        <label><input type="radio" name="smoke_smell" value="yes"><span>Yes</span></label>
+        <label><input type="radio" name="smoke_smell" value="no"><span>No</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>White, wet fog (not smog)?</legend>
+      <div class="opts" role="radiogroup">
+        <label><input type="radio" name="fog" value="yes"><span>Yes</span></label>
+        <label><input type="radio" name="fog" value="no"><span>No</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Visible burning nearby (crops, rubbish, tyres)?</legend>
+      <div class="opts" role="radiogroup">
+        <label><input type="radio" name="burning_seen" value="yes"><span>Yes</span></label>
+        <label><input type="radio" name="burning_seen" value="no"><span>No</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>When did you observe this?</legend>
+      <div class="opts" role="radiogroup">
+        <label><input type="radio" name="minutes_ago" value="0" checked><span>Now</span></label>
+        <label><input type="radio" name="minutes_ago" value="15"><span>15 min ago</span></label>
+        <label><input type="radio" name="minutes_ago" value="30"><span>30 min</span></label>
+        <label><input type="radio" name="minutes_ago" value="60"><span>1 h</span></label>
+        <label><input type="radio" name="minutes_ago" value="120"><span>2 h</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Optional</legend>
+      <label for="pm" class="hint">A PM2.5 number you read yourself (app, purifier display)</label>
+      <input type="number" id="pm" name="own_reading_pm25" inputmode="decimal" min="0" max="2000">
+      <label for="src" class="hint">Where that number came from</label>
+      <input type="text" id="src" name="own_reading_source" maxlength="80" placeholder="e.g. IQAir app, Gulberg station">
+      <label for="notes" class="hint">Notes</label>
+      <textarea id="notes" name="notes" maxlength="300" placeholder="e.g. rain at 7 am, fireworks nearby, eyes burning"></textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend><label for="pin">PIN</label></legend>
+      <div class="hint">Remembered on this phone after the first time.</div>
+      <input type="password" id="pin" name="pin" inputmode="numeric" autocomplete="off" required>
+    </fieldset>
+
+    <button type="submit" id="go">Save observation</button>
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
+  </form>
+
+  <p class="rule">Record only what you observe yourself, at the time you observe it. Missing a day is fine;
+    back-filling is not.</p>
+
+  <h2 style="font:600 16px Georgia,serif;margin-top:24px">Latest entries</h2>
+  <table id="recent"><tbody><tr><td class="hint">Enter the PIN to see recent entries.</td></tr></tbody></table>
+</main>
+<script>
+const f = document.getElementById("f"), msg = document.getElementById("msg"), go = document.getElementById("go");
+const store = (k, v) => { try { v === undefined ? null : localStorage.setItem(k, v); return localStorage.getItem(k); } catch { return null; } };
+for (const k of ["pin", "area"]) { const v = store("smogcast_" + k); if (v) f[k].value = v; }
+const who = store("smogcast_observer"); if (who) { const r = f.querySelector(`input[name=observer][value=${who}]`); if (r) r.checked = true; }
+
+function radio(name) { const r = f.querySelector(`input[name=${name}]:checked`); return r ? r.value : null; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+async function loadRecent() {
+  const pin = f.pin.value.trim(); if (!pin) return;
+  const r = await fetch("/api/log/recent", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({pin})});
+  if (!r.ok) return;
+  const d = await r.json();
+  const rows = d.rows.map(x => `<tr><td>${esc(x.date_local)} ${esc(x.time_local)}</td><td>${esc(x.observer)}</td>
+    <td>${esc(x.area)}</td><td>${esc(x.visibility)}${x.smoke_smell === "yes" ? ", smoke" : ""}${x.fog === "yes" ? ", fog" : ""}</td></tr>`);
+  document.querySelector("#recent tbody").innerHTML = rows.join("") ||
+    '<tr><td class="hint">No entries yet.</td></tr>';
+  if (d.total !== undefined) document.querySelector("#recent tbody").insertAdjacentHTML("beforeend",
+    `<tr><td class="hint" colspan="4">${d.total} entries in total</td></tr>`);
+}
+
+f.addEventListener("submit", async e => {
+  e.preventDefault();
+  const body = {pin: f.pin.value.trim(), observer: radio("observer"), area: f.area.value.trim(),
+    visibility: radio("visibility"), smoke_smell: radio("smoke_smell"), fog: radio("fog"),
+    burning_seen: radio("burning_seen"), minutes_ago: Number(radio("minutes_ago") || 0),
+    own_reading_pm25: f.own_reading_pm25.value === "" ? null : Number(f.own_reading_pm25.value),
+    own_reading_source: f.own_reading_source.value.trim(), notes: f.notes.value.trim()};
+  const missing = ["observer", "area", "visibility", "smoke_smell", "fog", "burning_seen", "pin"].filter(k => !body[k]);
+  if (missing.length) { msg.className = "msg bad"; msg.textContent = "Please answer: " + missing.join(", ").replace(/_/g, " "); return; }
+  go.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
+  try {
+    const r = await fetch("/api/log", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(r.status === 403 ? "Wrong PIN." : (d.detail ? JSON.stringify(d.detail) : "Save failed."));
+    store("smogcast_pin", body.pin); store("smogcast_area", body.area); store("smogcast_observer", body.observer);
+    msg.className = "msg ok";
+    msg.textContent = `Saved: ${d.saved.date_local} ${d.saved.time_local}, ${d.saved.visibility}. Thank you.`;
+    for (const n of ["visibility", "smoke_smell", "fog", "burning_seen"]) f.querySelectorAll(`input[name=${n}]`).forEach(i => i.checked = false);
+    f.own_reading_pm25.value = ""; f.own_reading_source.value = ""; f.notes.value = "";
+    loadRecent();
+  } catch (err) { msg.className = "msg bad"; msg.textContent = err.message; }
+  go.disabled = false;
+});
+f.pin.addEventListener("change", loadRecent);
+loadRecent();
+</script>
+</body>
+</html>

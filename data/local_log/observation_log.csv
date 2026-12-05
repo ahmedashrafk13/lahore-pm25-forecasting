@@ -1,1 +1,1 @@
-date_local,time_local,observer,area,visibility,smoke_smell,fog,burning_seen,own_reading_pm25,own_reading_source,notes
+date_local,time_local,observer,area,visibility,smoke_smell,fog,burning_seen,own_reading_pm25,own_reading_source,notes,logged_at_utc

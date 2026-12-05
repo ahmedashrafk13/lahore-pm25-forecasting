@@ -6,21 +6,96 @@
 A background thread issues a new forecast every hour (at :15) and scores old ones, so the page
 shows a growing, honest, prospective track record - not cherry-picked examples.
 """
+import csv
+import hmac
+import os
 import threading
 import time
 import traceback
 from pathlib import Path
+from typing import Literal, Optional
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
 
 from src import live
+from src.config import ROOT
 
 app = FastAPI(title="SmogCast Lahore")
 STATE = {"ens": None, "last_error": None, "last_run": None}
 HERE = Path(__file__).parent
+
+# ------------------------------------------------------------------ observation log (phone form)
+OBS_LOG = ROOT / "data" / "local_log" / "observation_log.csv"
+OBS_FIELDS = ["date_local", "time_local", "observer", "area", "visibility", "smoke_smell", "fog",
+              "burning_seen", "own_reading_pm25", "own_reading_source", "notes", "logged_at_utc"]
+OBS_LOCK = threading.Lock()
+
+
+class Observation(BaseModel):
+    """One first-hand observation. The time is set by the server (now, or a few minutes ago), so
+    entries cannot be back-dated; `logged_at_utc` records when it was actually submitted."""
+    pin: str
+    observer: Literal["Ahmed", "Zaid"]
+    area: str = Field(min_length=2, max_length=60)
+    visibility: Literal["clear", "hazy", "smog", "severe"]
+    smoke_smell: Literal["yes", "no"]
+    fog: Literal["yes", "no"]
+    burning_seen: Literal["yes", "no"]
+    minutes_ago: Literal[0, 15, 30, 60, 120] = 0
+    own_reading_pm25: Optional[float] = Field(default=None, ge=0, le=2000)
+    own_reading_source: str = Field(default="", max_length=80)
+    notes: str = Field(default="", max_length=300)
+
+
+def _check_pin(pin):
+    expected = os.environ.get("LOG_PIN", "")
+    if not expected or not hmac.compare_digest(pin.strip(), expected):
+        raise HTTPException(status_code=403, detail="Wrong PIN")
+
+
+def _clean(s):
+    # keep the CSV safe for Excel (no formula injection) and single-line
+    s = " ".join(str(s).split())
+    return "'" + s if s and s[0] in "=+-@" else s
+
+
+@app.get("/log")
+def log_page():
+    return FileResponse(HERE / "log.html")
+
+
+@app.post("/api/log")
+def add_observation(o: Observation):
+    _check_pin(o.pin)
+    now = pd.Timestamp.now("UTC")
+    t = (now - pd.Timedelta(minutes=o.minutes_ago)).tz_convert("Asia/Karachi")
+    row = {"date_local": t.strftime("%Y-%m-%d"), "time_local": t.strftime("%H:%M"), "observer": o.observer,
+           "area": _clean(o.area), "visibility": o.visibility, "smoke_smell": o.smoke_smell, "fog": o.fog,
+           "burning_seen": o.burning_seen,
+           "own_reading_pm25": "" if o.own_reading_pm25 is None else f"{o.own_reading_pm25:g}",
+           "own_reading_source": _clean(o.own_reading_source), "notes": _clean(o.notes),
+           "logged_at_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+    with OBS_LOCK:
+        new = not OBS_LOG.exists() or OBS_LOG.stat().st_size == 0
+        with open(OBS_LOG, "a", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=OBS_FIELDS)
+            if new:
+                w.writeheader()
+            w.writerow(row)
+    return {"ok": True, "saved": row}
+
+
+@app.post("/api/log/recent")
+def recent_observations(body: dict):
+    _check_pin(str(body.get("pin", "")))
+    if not OBS_LOG.exists():
+        return {"rows": []}
+    d = pd.read_csv(OBS_LOG, dtype=str).fillna("")
+    return {"rows": d.tail(8).iloc[::-1].to_dict("records"), "total": int(len(d))}
 
 
 def aqi_category(pm):

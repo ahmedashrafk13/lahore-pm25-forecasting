@@ -82,6 +82,16 @@ on a different sensor network (2025-26) and on three other cities, and it runs l
 * **"What is the observation log for?"** A human ground truth: does what we see and smell agree
   with the calibrated sensors, and did the forecast issued ≥ 6 h earlier call it?
   (`docs/OBSERVATION_LOG.md`, `src/obs_log.py`). Every entry is real; never back-fill it.
+* **"How do you know entries were not made up afterwards?"** They go through the phone form at
+  `/log` on the dashboard. The server sets the time (only "observed up to 2 h ago" is allowed)
+  and stores `logged_at_utc`, the moment of submission. Show a row and its two timestamps.
+* **"Is the calibrated network level right?"** Independent check with airport visibility
+  (`src/visibility_check.py`): in dry winter hours, a log PM2.5 vs log extinction fit on the
+  reference winters predicts the network winter with the offset in Section 8.2. Compare it with
+  the year-to-year spread of the reference monitor itself. Caveat: humidity and aerosol type also
+  change visibility, so it is a consistency check, not a second calibration.
+* **"Why not feed visibility to the model?"** It would work as an input (it is observed live),
+  but we kept it out on purpose so it stays an independent check. A natural next step.
 
 ## 5. Live modifications you must be able to make (commands)
 | Task | How |

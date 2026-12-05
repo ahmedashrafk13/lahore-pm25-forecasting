@@ -36,6 +36,8 @@ python -m src.fetch_openaq reference && python -m src.fetch_openaq network
 python -m src.fetch_weather all
 python -m src.network                    # calibrated network series
 bash scripts/run_experiments.sh 0 1 2    # data -> baselines -> models -> ablations -> tables
+python -m src.fetch_metar && python -m src.visibility_check   # airport visibility check
+python -m src.obs_log                    # team observation log (entries via /log on the dashboard)
 ```
 
 ## Layout
@@ -50,6 +52,8 @@ src/baselines.py      persistence, diurnal, climatology, LightGBM, CAMS (+MOS)
 src/models.py         LSTM, GRU, TCN, Transformer, SmogCast (proposed)
 src/train.py          training/eval of one configuration (ablation switches)
 src/evaluate.py       leaderboards, bootstrap CIs, Diebold-Mariano tests
+src/visibility_check.py  airport visibility vs PM2.5 (independent calibration check)
+app/                  live dashboard (/) and PIN-protected observation form (/log)
 docs/ARCHITECTURE.md  maths and design justification
 ```
 

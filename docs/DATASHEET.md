@@ -76,14 +76,21 @@ they are used.
 
 ## Licences
 OpenAQ data: CC BY 4.0 aggregated (StateAir: US Government public domain). Open-Meteo:
-CC BY 4.0 (ERA5 © ECMWF/Copernicus; CAMS © Copernicus). NASA FIRMS: open/public. No
-personal data is involved.
+CC BY 4.0 (ERA5 © ECMWF/Copernicus; CAMS © Copernicus). NASA FIRMS: open/public. IEM METAR
+archive: public. No personal data is involved. The team observation log holds only first names,
+neighbourhoods and what was observed.
 
 ## Version 2 (Part II, 2026-12-06)
 Added the five upwind monitors (`up_*`) and the complete FIRMS fire archive (India and Pakistan
 2019–2025). All v1 columns are unchanged, so every v1 result reproduces. The 2026 FIRMS yearly
 file is not yet published, so fire inputs for January–June 2026 are zero (no detections known);
 this affects only the 2025-26 evaluation and is reported.
+
+Also added: Lahore airport (OPLA) METAR reports from the Iowa Environmental Mesonet archive
+(`data/raw/weather/metar_opla.parquet`: prevailing visibility in km and present-weather codes).
+They are **not** model inputs. `src/visibility_check.py` uses them only as an independent check
+on the PM2.5 level (reference vs calibrated network) and as a daily visibility log for the
+current season.
 
 ## Known limitations
 * A single reference monitor, so this is a point forecast for one site, not a city-wide field.

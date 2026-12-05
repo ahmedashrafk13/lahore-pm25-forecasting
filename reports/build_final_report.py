@@ -42,6 +42,7 @@ blend_w = json.loads((RES / "blend_smogcast_lgbm_weights.json").read_text()) \
 fsig = json.loads((RES / "fire_signal.json").read_text()) if (RES / "fire_signal.json").exists() else {}
 usig = json.loads((RES / "upwind_signal.json").read_text()) if (RES / "upwind_signal.json").exists() else {}
 obs_sum = json.loads((RES / "obs_log_summary.json").read_text()) if (RES / "obs_log_summary.json").exists() else {}
+vis = json.loads((RES / "visibility_check.json").read_text()) if (RES / "visibility_check.json").exists() else {}
 
 NAMES = {"persistence": "Persistence (last value)", "diurnal": "Same hour yesterday",
          "climatology": "Climatology (month × hour)", "cams_raw": "CAMS physics forecast (raw)",
@@ -769,6 +770,65 @@ if obs_sum.get("entries", 0):
 else:
     para("[The observation log has no entries yet. Fill data/local_log/observation_log.csv as described in "
          "docs/OBSERVATION_LOG.md and re-run this script.]", italic=True)
+para("Entries are made on a phone through a PIN-protected form served by the dashboard (/log). The server "
+     "stamps the time itself and records when each entry was submitted, so form entries cannot be "
+     "back-dated.", size=9.5)
+
+doc.add_heading("8.2 Airport visibility record", level=2)
+if vis:
+    cc = vis["calibration_check"]
+    wx = vis["median_pm25_by_weather_code"]
+    para(f"Lahore airport (OPLA) reports visibility and present weather every 30–60 minutes [19]. These "
+         f"reports are not used by any model, so they give an independent, objective check on the PM2.5 "
+         f"data, and they keep the record going on days when no team observation is logged. "
+         f"{vis['hours_joined_with_pm25']:,} hours have both an airport report and a measured PM2.5 value.")
+    table([[k, f"{v['median']:.0f}", f"{v['hours']:,}",
+            "–" if v.get("winter_median") is None else f"{v['winter_median']:.0f}", f"{v.get('winter_hours', 0):,}"]
+           for k, v in wx.items()],
+          ["Airport weather", "Median PM2.5, all year", "Hours", "Median PM2.5, Nov–Feb", "Hours"],
+          widths=[3.2, 3.4, 2.2, 3.4, 2.2],
+          caption="PM2.5 by the weather the airport reported (smoke FU, haze HZ, mist BR, fog FG, rain).")
+    sp = vis.get("spearman_vis_vs_pm25_dry_winter", {})
+    lo, hi = cc["ci95_pct"]
+    pct = cc["network_vs_reference_at_same_visibility_pct"]
+    yrs = cc.get("reference_year_spread_pct", {})
+    para(f"Calibration check. In dry winter hours ({cc['definition'].split(': ')[1]}), visibility and PM2.5 "
+         f"are moderately linked (Spearman {sp.get('reference', float('nan')):.2f} for the reference monitor, "
+         f"{sp.get('network', float('nan')):.2f} for the calibrated network). A fit of log PM2.5 on log "
+         f"extinction (3.912 / visibility) [20] over the reference winter months ({cc['fit_on_reference']['years']}, "
+         f"r = {cc['fit_on_reference']['r']:.2f}) predicts the network winter months ({cc['network_period']}) with "
+         f"a median offset of {pct:+.0f}% (95% day-block CI {lo:+.0f}% to {hi:+.0f}%). The same offset "
+         f"varies from {min(yrs.values()):+.0f}% to {max(yrs.values()):+.0f}% between individual reference "
+         f"winters, so " + ("the network sits inside the reference monitor's own year-to-year range: the "
+         f"visibility record supports the calibration level."
+         if min(yrs.values()) <= pct <= max(yrs.values()) else
+         "the network sits outside the reference monitor's own year-to-year range, which suggests a "
+         "residual calibration bias of about that size in the 2025-26 numbers.")
+         + " Aerosol composition and humidity also change visibility, so this is a consistency check, "
+         "not a second calibration.")
+    lowest = cc["median_pm25_by_visibility"].get("< 1 km", {})
+    n_low = cc["n_by_visibility"].get("< 1 km", {}).get("network", 0)
+    if lowest.get("network") and lowest.get("reference") and lowest["network"] < 0.8 * lowest["reference"]:
+        para(f"The agreement does not extend to the haziest hours. Below 1 km visibility the network's "
+             f"median is {lowest['network']:.0f} µg/m³ against {lowest['reference']:.0f} for the reference "
+             f"monitor, from only {n_low} network hours. Either the network winter had milder extremes at "
+             f"the same visibility, or the calibration compresses the highest values; the 2025-26 MAE "
+             f"in Section 5.3 should be read with this in mind.")
+    fig("airport_visibility.png", 15, "Airport visibility against PM2.5: reference and network periods, "
+        "and the current season hour by hour.")
+    days = vis.get("this_season", {}).get("days", [])
+    if days:
+        table([[d["date"], f"{d['min_vis_km']:.1f}", f"{d['median_vis_km']:.1f}", d["main_weather"],
+                "" if d["pm25_daily_mean"] is None else f"{d['pm25_daily_mean']:.0f}"] for d in days],
+              ["Date (PKT)", "Min vis. (km)", "Median vis. (km)", "Main weather", "PM2.5 daily mean"],
+              widths=[3, 2.6, 3, 3, 3.2], caption="Daily airport visibility log for this season, next to the "
+              "live calibrated PM2.5.")
+    tv = vis.get("team_log_vs_airport") or {}
+    if tv.get("median_airport_vis_km_by_team_category"):
+        para("Team visibility categories against the airport's report in the same hour (median km): " +
+             ", ".join(f"{k} {v}" for k, v in tv["median_airport_vis_km_by_team_category"].items()) + ".")
+else:
+    para("[Run python -m src.fetch_metar and python -m src.visibility_check.]", italic=True)
 
 # ------------------------------------------------------------------ 9 limitations
 doc.add_heading("9. Limitations and ethics", level=1)
@@ -838,6 +898,10 @@ REFS = [
     "Open-Meteo air-quality API, accessed December 2026.",
     "OpenAQ. Open air quality data platform and AWS open-data archive. https://openaq.org, accessed "
     "December 2026.",
+    "Iowa Environmental Mesonet. ASOS/AWOS/METAR data download, station OPLA (Lahore). "
+    "https://mesonet.agron.iastate.edu, accessed December 2026.",
+    "H. Koschmieder. Theorie der horizontalen Sichtweite. Beiträge zur Physik der freien Atmosphäre 12, "
+    "33–53, 1924.",
 ]
 for i, r in enumerate(REFS, 1):
     para(f"[{i}] {r}", size=9)
