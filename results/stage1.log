@@ -1,0 +1,15 @@
+[gru s0]   TEST h= 6  MAE 47.5  RMSE 82.1  PICP 0.91  extF1 0.68
+[gru s0]   TEST h=12  MAE 50.6  RMSE 87.4  PICP 0.91  extF1 0.63
+[gru s0]   TEST h=24  MAE 53.1  RMSE 90.6  PICP 0.91  extF1 0.63
+[lstm s0]   TEST h= 6  MAE 49.0  RMSE 82.7  PICP 0.91  extF1 0.69
+[lstm s0]   TEST h=12  MAE 51.3  RMSE 86.2  PICP 0.90  extF1 0.67
+[lstm s0]   TEST h=24  MAE 54.0  RMSE 90.4  PICP 0.90  extF1 0.65
+[smogcast s0]   TEST h= 6  MAE 43.9  RMSE 74.4  PICP 0.93  extF1 0.72
+[smogcast s0]   TEST h=12  MAE 50.0  RMSE 84.7  PICP 0.91  extF1 0.65
+[smogcast s0]   TEST h=24  MAE 52.4  RMSE 87.7  PICP 0.90  extF1 0.66
+[transformer s0]   TEST h= 6  MAE 58.7  RMSE 91.4  PICP 0.90  extF1 0.65
+[transformer s0]   TEST h=12  MAE 59.0  RMSE 91.9  PICP 0.90  extF1 0.65
+[transformer s0]   TEST h=24  MAE 60.0  RMSE 92.9  PICP 0.90  extF1 0.64
+[tcn s0]   TEST h= 6  MAE 55.7  RMSE 98.5  PICP 0.94  extF1 0.43
+[tcn s0]   TEST h=12  MAE 57.9  RMSE 101.6  PICP 0.94  extF1 0.36
+[tcn s0]   TEST h=24  MAE 59.6  RMSE 103.8  PICP 0.92  extF1 0.38

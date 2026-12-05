@@ -1,0 +1,86 @@
+{
+ "link1_clarity_to_ref": {
+  "fit_period": [
+   "2023-11-28 16:00:00+00:00",
+   "2024-05-29 15:00:00+00:00"
+  ],
+  "raw_holdout": {
+   "n": 4397,
+   "MAE": 44.4,
+   "bias": -41.5,
+   "r": 0.926
+  },
+  "calibrated_holdout": {
+   "n": 4397,
+   "MAE": 32.0,
+   "bias": -3.1,
+   "r": 0.925
+  },
+  "beta": [
+   1.0061,
+   0.8538,
+   -0.3307,
+   0.2653,
+   0.0511
+  ]
+ },
+ "network": {
+  "sensors_downloaded": 70,
+  "sensors_kept": 68,
+  "dropped_low_corr": [
+   6135333,
+   6551847
+  ],
+  "median_active_sensors": 43.0,
+  "span": [
+   "2025-05-26 11:00:00+00:00",
+   "2026-12-01 19:00:00+00:00"
+  ]
+ },
+ "link2_network_to_ref": {
+  "overlap_hours": 7428,
+  "fit_until": "2026-02-20 11:00:00+00:00",
+  "raw_holdout": {
+   "n": 2669,
+   "MAE": 19.1,
+   "bias": -17.2,
+   "r": 0.918
+  },
+  "calibrated_holdout": {
+   "n": 2669,
+   "MAE": 13.6,
+   "bias": -7.5,
+   "r": 0.924
+  }
+ },
+ "independent_bam_check": {
+  "raw_network_median": {
+   "n": 25,
+   "MAE": 68.8,
+   "bias": -47.8,
+   "r": 0.624
+  },
+  "calibrated_network": {
+   "n": 25,
+   "MAE": 63.2,
+   "bias": -25.8,
+   "r": 0.752
+  }
+ },
+ "coefficients": {
+  "link1": [
+   1.1422,
+   0.9251,
+   -0.6898,
+   0.1413,
+   -0.0489
+  ],
+  "link2": [
+   2.0939,
+   0.7989,
+   -1.4669,
+   0.88,
+   -0.2015
+  ]
+ }
+}
