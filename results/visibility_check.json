@@ -1,6 +1,6 @@
 {
- "metar_reports_hours": 65512,
- "metar_period": "2019-01-01 .. 2026-12-04 23:00 UTC",
+ "metar_reports_hours": 65680,
+ "metar_period": "2019-01-01 .. 2026-12-11 23:00 UTC",
  "hours_joined_with_pm25": 46409,
  "median_pm25_by_weather_code": {
   "smoke": {
@@ -153,16 +153,79 @@
    },
    {
     "date": "2026-12-05",
-    "reports": 5,
+    "reports": 24,
     "min_vis_km": 0.8,
     "median_vis_km": 1.0,
     "main_weather": "mist",
-    "pm25_daily_mean": 254.0,
-    "pm25_hours": 5
+    "pm25_daily_mean": 236.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-06",
+    "reports": 24,
+    "min_vis_km": 1.5,
+    "median_vis_km": 4.0,
+    "main_weather": "smoke",
+    "pm25_daily_mean": 216.0,
+    "pm25_hours": 1
+   },
+   {
+    "date": "2026-12-07",
+    "reports": 24,
+    "min_vis_km": 1.2,
+    "median_vis_km": 4.0,
+    "main_weather": "smoke",
+    "pm25_daily_mean": null,
+    "pm25_hours": 0
+   },
+   {
+    "date": "2026-12-08",
+    "reports": 24,
+    "min_vis_km": 2.5,
+    "median_vis_km": 4.0,
+    "main_weather": "smoke",
+    "pm25_daily_mean": null,
+    "pm25_hours": 0
+   },
+   {
+    "date": "2026-12-09",
+    "reports": 24,
+    "min_vis_km": 3.0,
+    "median_vis_km": 4.0,
+    "main_weather": "haze",
+    "pm25_daily_mean": null,
+    "pm25_hours": 0
+   },
+   {
+    "date": "2026-12-10",
+    "reports": 24,
+    "min_vis_km": 1.5,
+    "median_vis_km": 2.7,
+    "main_weather": "rain",
+    "pm25_daily_mean": null,
+    "pm25_hours": 0
+   },
+   {
+    "date": "2026-12-11",
+    "reports": 24,
+    "min_vis_km": 0.0,
+    "median_vis_km": 1.5,
+    "main_weather": "rain",
+    "pm25_daily_mean": null,
+    "pm25_hours": 0
+   },
+   {
+    "date": "2026-12-12",
+    "reports": 5,
+    "min_vis_km": 0.0,
+    "median_vis_km": 0.0,
+    "main_weather": "fog",
+    "pm25_daily_mean": null,
+    "pm25_hours": 0
    }
   ],
-  "hourly_spearman_vis_vs_pm25": -0.68,
-  "n_hours": 80
+  "hourly_spearman_vis_vs_pm25": -0.657,
+  "n_hours": 100
  },
  "team_log_vs_airport": {
   "entries": 0
