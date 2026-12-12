@@ -1,0 +1,380 @@
+  era5_igp_31.50_75.00 2016: 8784 h
+  era5_igp_31.50_75.00 2017: 8760 h
+  era5_igp_31.50_75.00 2018: 8760 h
+  era5_igp_31.50_75.00 2019: 8760 h
+  era5_igp_31.50_75.00 2020: 8784 h
+  era5_igp_31.50_75.00 2021: 8760 h
+  era5_igp_31.50_75.00 2022: 8760 h
+  era5_igp_31.50_75.00 2023: 4344 h
+era5_igp_31.50_75.00: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_31.25_75.50 2016: 8784 h
+  era5_igp_31.25_75.50 2017: 8760 h
+  era5_igp_31.25_75.50 2018: 8760 h
+  era5_igp_31.25_75.50 2019: 8760 h
+  era5_igp_31.25_75.50 2020: 8784 h
+  era5_igp_31.25_75.50 2021: 8760 h
+  era5_igp_31.25_75.50 2022: 8760 h
+  era5_igp_31.25_75.50 2023: 4344 h
+era5_igp_31.25_75.50: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_30.25_75.00 2016: 8784 h
+  era5_igp_30.25_75.00 2017: 8760 h
+  era5_igp_30.25_75.00 2018: 8760 h
+  era5_igp_30.25_75.00 2019: 8760 h
+  era5_igp_30.25_75.00 2020: 8784 h
+  era5_igp_30.25_75.00 2021: 8760 h
+  era5_igp_30.25_75.00 2022: 8760 h
+  era5_igp_30.25_75.00 2023: 4344 h
+era5_igp_30.25_75.00: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_31.00_75.75 2016: 8784 h
+  era5_igp_31.00_75.75 2017: 8760 h
+  era5_igp_31.00_75.75 2018: 8760 h
+  era5_igp_31.00_75.75 2019: 8760 h
+  era5_igp_31.00_75.75 2020: 8784 h
+  era5_igp_31.00_75.75 2021: 8760 h
+  era5_igp_31.00_75.75 2022: 8760 h
+  era5_igp_31.00_75.75 2023: 4344 h
+era5_igp_31.00_75.75: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_30.75_76.25 2016: 8784 h
+  era5_igp_30.75_76.25 2017: 8760 h
+  era5_igp_30.75_76.25 2018: 8760 h
+  era5_igp_30.75_76.25 2019: 8760 h
+  era5_igp_30.75_76.25 2020: 8784 h
+  era5_igp_30.75_76.25 2021: 8760 h
+  era5_igp_30.75_76.25 2022: 8760 h
+  era5_igp_30.75_76.25 2023: 4344 h
+era5_igp_30.75_76.25: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_30.25_76.25 2016: 8784 h
+  era5_igp_30.25_76.25 2017: 8760 h
+  era5_igp_30.25_76.25 2018: 8760 h
+  era5_igp_30.25_76.25 2019: 8760 h
+  era5_igp_30.25_76.25 2020: 8784 h
+  era5_igp_30.25_76.25 2021: 8760 h
+  era5_igp_30.25_76.25 2022: 8760 h
+  era5_igp_30.25_76.25 2023: 4344 h
+era5_igp_30.25_76.25: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_29.75_76.50 2016: 8784 h
+  era5_igp_29.75_76.50 2017: 8760 h
+  era5_igp_29.75_76.50 2018: 8760 h
+  era5_igp_29.75_76.50 2019: 8760 h
+  era5_igp_29.75_76.50 2020: 8784 h
+  era5_igp_29.75_76.50 2021: 8760 h
+  era5_igp_29.75_76.50 2022: 8760 h
+  era5_igp_29.75_76.50 2023: 4344 h
+era5_igp_29.75_76.50: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_29.50_77.75 2016: 8784 h
+  era5_igp_29.50_77.75 2017: 8760 h
+  era5_igp_29.50_77.75 2018: 8760 h
+  era5_igp_29.50_77.75 2019: 8760 h
+  era5_igp_29.50_77.75 2020: 8784 h
+  era5_igp_29.50_77.75 2021: 8760 h
+  era5_igp_29.50_77.75 2022: 8760 h
+  era5_igp_29.50_77.75 2023: 4344 h
+era5_igp_29.50_77.75: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_28.75_77.25 2016: 8784 h
+  era5_igp_28.75_77.25 2017: 8760 h
+  era5_igp_28.75_77.25 2018: 8760 h
+  era5_igp_28.75_77.25 2019: 8760 h
+  era5_igp_28.75_77.25 2020: 8784 h
+  era5_igp_28.75_77.25 2021: 8760 h
+  era5_igp_28.75_77.25 2022: 8760 h
+  era5_igp_28.75_77.25 2023: 4344 h
+era5_igp_28.75_77.25: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_28.50_77.25 2016: 8784 h
+  era5_igp_28.50_77.25 2017: 8760 h
+  era5_igp_28.50_77.25 2018: 8760 h
+  era5_igp_28.50_77.25 2019: 8760 h
+  era5_igp_28.50_77.25 2020: 8784 h
+  era5_igp_28.50_77.25 2021: 8760 h
+  era5_igp_28.50_77.25 2022: 8760 h
+  era5_igp_28.50_77.25 2023: 4344 h
+era5_igp_28.50_77.25: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_28.75_77.75 2016: 8784 h
+  era5_igp_28.75_77.75 2017: 8760 h
+  era5_igp_28.75_77.75 2018: 8760 h
+  era5_igp_28.75_77.75 2019: 8760 h
+  era5_igp_28.75_77.75 2020: 8784 h
+  era5_igp_28.75_77.75 2021: 8760 h
+  era5_igp_28.75_77.75 2022: 8760 h
+  era5_igp_28.75_77.75 2023: 4344 h
+era5_igp_28.75_77.75: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_28.50_77.75 2016: 8784 h
+  era5_igp_28.50_77.75 2017: 8760 h
+  era5_igp_28.50_77.75 2018: 8760 h
+  era5_igp_28.50_77.75 2019: 8760 h
+  era5_igp_28.50_77.75 2020: 8784 h
+  era5_igp_28.50_77.75 2021: 8760 h
+  era5_igp_28.50_77.75 2022: 8760 h
+  era5_igp_28.50_77.75 2023: 4344 h
+era5_igp_28.50_77.75: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_27.50_76.50 2016: 8784 h
+  era5_igp_27.50_76.50 2017: 8760 h
+  era5_igp_27.50_76.50 2018: 8760 h
+  era5_igp_27.50_76.50 2019: 8760 h
+  era5_igp_27.50_76.50 2020: 8784 h
+  era5_igp_27.50_76.50 2021: 8760 h
+  era5_igp_27.50_76.50 2022: 8760 h
+  era5_igp_27.50_76.50 2023: 4344 h
+era5_igp_27.50_76.50: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_28.75_78.75 2016: 8784 h
+  era5_igp_28.75_78.75 2017: 8760 h
+  era5_igp_28.75_78.75 2018: 8760 h
+  era5_igp_28.75_78.75 2019: 8760 h
+  era5_igp_28.75_78.75 2020: 8784 h
+  era5_igp_28.75_78.75 2021: 8760 h
+  era5_igp_28.75_78.75 2022: 8760 h
+  era5_igp_28.75_78.75 2023: 4344 h
+era5_igp_28.75_78.75: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_27.00_75.75 2016: 8784 h
+  era5_igp_27.00_75.75 2017: 8760 h
+  era5_igp_27.00_75.75 2018: 8760 h
+  era5_igp_27.00_75.75 2019: 8760 h
+  era5_igp_27.00_75.75 2020: 8784 h
+  era5_igp_27.00_75.75 2021: 8760 h
+  era5_igp_27.00_75.75 2022: 8760 h
+  era5_igp_27.00_75.75 2023: 4344 h
+era5_igp_27.00_75.75: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_26.50_74.75 2016: 8784 h
+  era5_igp_26.50_74.75 2017: 8760 h
+  era5_igp_26.50_74.75 2018: 8760 h
+  era5_igp_26.50_74.75 2019: 8760 h
+  era5_igp_26.50_74.75 2020: 8784 h
+  era5_igp_26.50_74.75 2021: 8760 h
+  era5_igp_26.50_74.75 2022: 8760 h
+  era5_igp_26.50_74.75 2023: 4344 h
+era5_igp_26.50_74.75: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_27.25_78.00 2016: 8784 h
+  era5_igp_27.25_78.00 2017: 8760 h
+  era5_igp_27.25_78.00 2018: 8760 h
+  era5_igp_27.25_78.00 2019: 8760 h
+  era5_igp_27.25_78.00 2020: 8784 h
+  era5_igp_27.25_78.00 2021: 8760 h
+  era5_igp_27.25_78.00 2022: 8760 h
+  era5_igp_27.25_78.00 2023: 4344 h
+era5_igp_27.25_78.00: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_26.25_73.00 2016: 8784 h
+  era5_igp_26.25_73.00 2017: 8760 h
+  era5_igp_26.25_73.00 2018: 8760 h
+  era5_igp_26.25_73.00 2019: 8760 h
+  era5_igp_26.25_73.00 2020: 8784 h
+  era5_igp_26.25_73.00 2021: 8760 h
+  era5_igp_26.25_73.00 2022: 8760 h
+  era5_igp_26.25_73.00 2023: 4344 h
+era5_igp_26.25_73.00: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_25.75_73.25 2016: 8784 h
+  era5_igp_25.75_73.25 2017: 8760 h
+  era5_igp_25.75_73.25 2018: 8760 h
+  era5_igp_25.75_73.25 2019: 8760 h
+  era5_igp_25.75_73.25 2020: 8784 h
+  era5_igp_25.75_73.25 2021: 8760 h
+  era5_igp_25.75_73.25 2022: 8760 h
+  era5_igp_25.75_73.25 2023: 4344 h
+era5_igp_25.75_73.25: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0
+  era5_igp_25.25_75.75 2016: 8784 h
+  era5_igp_25.25_75.75 2017: 8760 h
+  era5_igp_25.25_75.75 2018: 8760 h
+  era5_igp_25.25_75.75 2019: 8760 h
+  era5_igp_25.25_75.75 2020: 8784 h
+  era5_igp_25.25_75.75 2021: 8760 h
+  era5_igp_25.25_75.75 2022: 8760 h
+  era5_igp_25.25_75.75 2023: 4344 h
+era5_igp_25.25_75.75: 65712 rows, null share:
+temperature_2m           0.0
+relative_humidity_2m     0.0
+dew_point_2m             0.0
+surface_pressure         0.0
+precipitation            0.0
+wind_speed_10m           0.0
+wind_direction_10m       0.0
+boundary_layer_height    0.0
+shortwave_radiation      0.0
+cloud_cover              0.0

@@ -1,0 +1,47 @@
+[reg_joint s0] [reg_joint s0] joint: 24 regional sites, 467403 windows (Lahore train: 25661)
+[reg_joint s0]   [reg_joint s0] TEST h=24  MAE 52.8  RMSE 89.9  PICP 0.89  extF1 0.63
+[reg_joint s1] [reg_joint s1] joint: 24 regional sites, 467403 windows (Lahore train: 25661)
+[reg_joint s1]   [reg_joint s1] TEST h=24  MAE 51.6  RMSE 87.7  PICP 0.88  extF1 0.64
+[reg_joint s2] [reg_joint s2] joint: 24 regional sites, 467403 windows (Lahore train: 25661)
+[reg_joint s2]   [reg_joint s2] TEST h=24  MAE 52.0  RMSE 88.8  PICP 0.89  extF1 0.63
+[reg_ft_gru s0] [reg_ft_gru s0] finetune: 24 regional sites, 467403 windows (Lahore train: 25661)
+[reg_ft_gru s0]   [reg_ft_gru_zeroshot s0] TEST h=24  MAE 56.9  RMSE 98.9  PICP 0.86  extF1 0.46
+[reg_ft_gru s0]   [reg_ft_gru s0] TEST h=24  MAE 54.0  RMSE 93.8  PICP 0.89  extF1 0.57
+[reg_ft_gru s1] [reg_ft_gru s1] finetune: 24 regional sites, 467403 windows (Lahore train: 25661)
+[reg_ft_gru s1]   [reg_ft_gru_zeroshot s1] TEST h=24  MAE 59.7  RMSE 102.8  PICP 0.85  extF1 0.37
+[reg_ft_gru s1]   [reg_ft_gru s1] TEST h=24  MAE 54.8  RMSE 95.8  PICP 0.90  extF1 0.53
+[reg_ft_gru s2] [reg_ft_gru s2] finetune: 24 regional sites, 467403 windows (Lahore train: 25661)
+[reg_ft_gru s2]   [reg_ft_gru_zeroshot s2] TEST h=24  MAE 66.2  RMSE 112.7  PICP 0.82  extF1 0.17
+[reg_ft_gru s2]   [reg_ft_gru s2] TEST h=24  MAE 57.5  RMSE 99.4  PICP 0.88  extF1 0.45
+[reg_ft_n4 s0] [reg_ft_n4 s0] finetune: 4 regional sites, 70892 windows (Lahore train: 25661)
+[reg_ft_n4 s0]   [reg_ft_n4_zeroshot s0] TEST h=24  MAE 77.7  RMSE 128.5  PICP 0.78  extF1 0.01
+[reg_ft_n4 s0]   [reg_ft_n4 s0] TEST h=24  MAE 53.2  RMSE 88.9  PICP 0.90  extF1 0.67
+[reg_ft_n4 s1] [reg_ft_n4 s1] finetune: 4 regional sites, 70892 windows (Lahore train: 25661)
+[reg_ft_n4 s1]   [reg_ft_n4_zeroshot s1] TEST h=24  MAE 73.1  RMSE 121.6  PICP 0.72  extF1 0.11
+[reg_ft_n4 s1]   [reg_ft_n4 s1] TEST h=24  MAE 52.8  RMSE 89.6  PICP 0.90  extF1 0.65
+[reg_ft_n4 s2] [reg_ft_n4 s2] finetune: 4 regional sites, 70892 windows (Lahore train: 25661)
+[reg_ft_n4 s2]   [reg_ft_n4_zeroshot s2] TEST h=24  MAE 76.7  RMSE 127.1  PICP 0.72  extF1 0.03
+[reg_ft_n4 s2]   [reg_ft_n4 s2] TEST h=24  MAE 52.0  RMSE 87.6  PICP 0.91  extF1 0.67
+[reg_ft_n8 s0] [reg_ft_n8 s0] finetune: 8 regional sites, 136404 windows (Lahore train: 25661)
+[reg_ft_n8 s0]   [reg_ft_n8_zeroshot s0] TEST h=24  MAE 64.9  RMSE 109.0  PICP 0.84  extF1 0.31
+[reg_ft_n8 s0]   [reg_ft_n8 s0] TEST h=24  MAE 53.1  RMSE 89.3  PICP 0.90  extF1 0.67
+[reg_ft_n8 s1] [reg_ft_n8 s1] finetune: 8 regional sites, 136404 windows (Lahore train: 25661)
+[reg_ft_n8 s1]   [reg_ft_n8_zeroshot s1] TEST h=24  MAE 69.0  RMSE 115.1  PICP 0.77  extF1 0.25
+[reg_ft_n8 s1]   [reg_ft_n8 s1] TEST h=24  MAE 52.7  RMSE 89.8  PICP 0.89  extF1 0.66
+[reg_ft_n8 s2] [reg_ft_n8 s2] finetune: 8 regional sites, 136404 windows (Lahore train: 25661)
+[reg_ft_n8 s2]   [reg_ft_n8_zeroshot s2] TEST h=24  MAE 63.8  RMSE 107.5  PICP 0.84  extF1 0.31
+[reg_ft_n8 s2]   [reg_ft_n8 s2] TEST h=24  MAE 51.1  RMSE 86.6  PICP 0.91  extF1 0.68
+[reg_ft_n16 s0] [reg_ft_n16 s0] finetune: 16 regional sites, 304820 windows (Lahore train: 25661)
+[reg_ft_n16 s0]   [reg_ft_n16_zeroshot s0] TEST h=24  MAE 58.2  RMSE 100.9  PICP 0.82  extF1 0.42
+[reg_ft_n16 s0]   [reg_ft_n16 s0] TEST h=24  MAE 53.1  RMSE 91.5  PICP 0.90  extF1 0.63
+[reg_ft_n16 s1] [reg_ft_n16 s1] finetune: 16 regional sites, 304820 windows (Lahore train: 25661)
+[reg_ft_n16 s1]   [reg_ft_n16_zeroshot s1] TEST h=24  MAE 55.6  RMSE 95.8  PICP 0.84  extF1 0.54
+[reg_ft_n16 s1]   [reg_ft_n16 s1] TEST h=24  MAE 53.2  RMSE 89.4  PICP 0.89  extF1 0.67
+[reg_ft_n16 s2] [reg_ft_n16 s2] finetune: 16 regional sites, 304820 windows (Lahore train: 25661)
+[reg_ft_n16 s2]   [reg_ft_n16_zeroshot s2] TEST h=24  MAE 55.3  RMSE 94.4  PICP 0.87  extF1 0.57
+[reg_ft_n16 s2]   [reg_ft_n16 s2] TEST h=24  MAE 53.0  RMSE 90.1  PICP 0.89  extF1 0.63
+[reg_ft_d128 s0] [reg_ft_d128 s0] finetune: 24 regional sites, 467403 windows (Lahore train: 25661)
+[reg_ft_d128 s0]   [reg_ft_d128_zeroshot s0] TEST h=24  MAE 54.1  RMSE 92.9  PICP 0.89  extF1 0.58
+[reg_ft_d128 s0]   [reg_ft_d128 s0] TEST h=24  MAE 51.8  RMSE 88.4  PICP 0.90  extF1 0.66
+[reg_ft_d128 s1] [reg_ft_d128 s1] finetune: 24 regional sites, 467403 windows (Lahore train: 25661)
+[reg_ft_d128 s1]   [reg_ft_d128_zeroshot s1] TEST h=24  MAE 54.1  RMSE 93.5  PICP 0.85  extF1 0.55

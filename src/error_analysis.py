@@ -55,7 +55,7 @@ def regimes(df):
     return r
 
 
-def analyse(models, split="test"):
+def analyse(models, split="test", suffix=""):
     table = "lahore_network_hourly" if split == "test2" else "lahore_hourly"
     df = pd.read_parquet(PROCESSED / f"{table}.parquet")
     reg = regimes(df)
@@ -106,9 +106,9 @@ def analyse(models, split="test"):
                                          "below_q50": float((p.y < p.q50).to_numpy()[f].mean()),
                                          "above_q95": float((p.y > p.q95).to_numpy()[f].mean())})
     R = pd.DataFrame(rows)
-    R.to_csv(RESULTS / f"error_regimes_{split}.csv", index=False)
-    pd.DataFrame(lag_rows).to_csv(RESULTS / f"error_lag_{split}.csv", index=False)
-    pd.DataFrame(cal_rows).to_csv(RESULTS / f"error_calibration_{split}.csv", index=False)
+    R.to_csv(RESULTS / f"error_regimes_{split}{suffix}.csv", index=False)
+    pd.DataFrame(lag_rows).to_csv(RESULTS / f"error_lag_{split}{suffix}.csv", index=False)
+    pd.DataFrame(cal_rows).to_csv(RESULTS / f"error_calibration_{split}{suffix}.csv", index=False)
     return R, pd.DataFrame(lag_rows), pd.DataFrame(cal_rows), preds
 
 
@@ -126,14 +126,14 @@ def worst_days(pred, k=10):
     return d.join(w, how="left").round(1)
 
 
-def plot_regimes(R, models, h=24, split="test"):
+def plot_regimes(R, models, h=24, split="test", out_suffix=""):
     sub = R[(R.h == h) & R.model.isin(models)]
     order = ["all", "stagnation", "humid_night_fog", "rain_washout", "daytime_mixing", "fireworks_night",
              "post_outage", "rapid_onset", "rapid_clearing", "extreme_gt250"]
     order = [o for o in order if o in set(sub.regime)]
     fig, ax = plt.subplots(figsize=(7.5, 3.2))
     wbar = 0.8 / len(models)
-    colors = ["#9ca3af", "#f59e0b", "#6b7280", "#2563eb", "#111827"]
+    colors = ["#9ca3af", "#f59e0b", "#6b7280", "#2563eb", "#111827", "#b45309", "#1f4e79"]
     for i, m in enumerate(models):
         g = sub[sub.model == m].set_index("regime").reindex(order)
         ax.bar(np.arange(len(order)) + i * wbar, g.MAE, wbar, label=m, color=colors[i % len(colors)])
@@ -143,16 +143,17 @@ def plot_regimes(R, models, h=24, split="test"):
     ax.legend(fontsize=7, frameon=False)
     fig.tight_layout()
     suffix = "" if split == "test" else f"_{split}"
-    fig.savefig(FIG / f"error_regimes_h{h}{suffix}.png", dpi=150)
+    fig.savefig(FIG / f"error_regimes_h{h}{suffix}{out_suffix}.png", dpi=150)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default="persistence,lgbm,gru,smogcast")
     ap.add_argument("--split", default="test")
+    ap.add_argument("--suffix", default="", help="output-file suffix (keeps the main analysis files intact)")
     a = ap.parse_args()
     models = a.models.split(",")
-    R, L, C, preds = analyse(models, a.split)
+    R, L, C, preds = analyse(models, a.split, a.suffix)
     with pd.option_context("display.width", 200, "display.max_rows", 200):
         print(R[R.h == 24].pivot_table(index="regime", columns="model", values="MAE").round(1))
         print(R[R.h == 24].pivot_table(index="regime", columns="model", values="n").iloc[:, 0])
@@ -162,9 +163,9 @@ def main():
         main_model = models[-1]
         if main_model in preds:
             wd = worst_days(preds[main_model])
-            wd.to_csv(RESULTS / f"error_worst_days_{a.split}.csv")
+            wd.to_csv(RESULTS / f"error_worst_days_{a.split}{a.suffix}.csv")
             print(wd)
-    plot_regimes(R, [m for m in models if m in preds], split=a.split)
+    plot_regimes(R, [m for m in models if m in preds], split=a.split, out_suffix=a.suffix)
 
 
 if __name__ == "__main__":

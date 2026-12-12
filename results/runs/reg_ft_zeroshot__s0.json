@@ -1,0 +1,298 @@
+{
+ "tag": "reg_ft_zeroshot",
+ "model": "smogcast",
+ "seed": 0,
+ "params": 89989,
+ "best_epoch": 9,
+ "best_val_pinball_regional": 0.28118397527701744,
+ "train_seconds": 853.4,
+ "args": {
+  "model": "smogcast",
+  "tag": "reg_ft",
+  "seed": 0,
+  "epochs": 40,
+  "bs": 256,
+  "lr": 0.0003,
+  "patience": 6,
+  "d": 64,
+  "dropout": 0.3,
+  "wd": 0.01,
+  "tail_weight": 0.0,
+  "winter_oversample": 0.0,
+  "sweep": false,
+  "loss": "pinball",
+  "no_weather": false,
+  "no_fire": false,
+  "fire": false,
+  "upwind": false,
+  "no_mask": false,
+  "no_residual": false,
+  "train_weather": "noisy",
+  "test_weather": "issued",
+  "pretrain_sites": -1,
+  "pretrain_mode": "finetune",
+  "pre_epochs": 15,
+  "pre_patience": 3,
+  "pre_steps": 250,
+  "pre_bs": 1024,
+  "pre_lr_mult": 2.0,
+  "ft_lr_mult": 0.3
+ },
+ "history": [
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 0,
+   "train": 0.31275064289569854,
+   "val_pinball": 0.3107050273489165
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 1,
+   "train": 0.2721753971576691,
+   "val_pinball": 0.2948851957128862
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 2,
+   "train": 0.2645488641858101,
+   "val_pinball": 0.2876308348301
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 3,
+   "train": 0.2601152155399323,
+   "val_pinball": 0.286043960990305
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 4,
+   "train": 0.2571139799952507,
+   "val_pinball": 0.28439648672041384
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 5,
+   "train": 0.25496896666288377,
+   "val_pinball": 0.2839821866441286
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 6,
+   "train": 0.2529078679680824,
+   "val_pinball": 0.28254802623653014
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 7,
+   "train": 0.25112774842977525,
+   "val_pinball": 0.2816117846895643
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 8,
+   "train": 0.2495566616654396,
+   "val_pinball": 0.2833842005867354
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 9,
+   "train": 0.24865821796655654,
+   "val_pinball": 0.28118397527701744
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 10,
+   "train": 0.2473141137957573,
+   "val_pinball": 0.2825041329809304
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 11,
+   "train": 0.24592504411935806,
+   "val_pinball": 0.28250458394497935
+  },
+  {
+   "stage": "reg_ft s0 pretrain",
+   "epoch": 12,
+   "train": 0.24440569406747817,
+   "val_pinball": 0.2838884340190959
+  }
+ ],
+ "pretrain": {
+  "mode": "finetune",
+  "sites": 24,
+  "train_windows": 467403,
+  "val_windows": 16565,
+  "lahore_train_windows": 25661
+ },
+ "val_latency_ms_per_forecast": 0.05968508738624598,
+ "val": [
+  {
+   "h": 6,
+   "MAE": 47.32097312898917,
+   "RMSE": 76.87983017160337,
+   "bias": -26.39576344649022,
+   "n": 6329,
+   "ext_recall": 0.3939393939393939,
+   "ext_precision": 0.727403156384505,
+   "ext_F1": 0.5110887096774194,
+   "ext_events": 1287,
+   "ext_MAE": 119.22652006705046,
+   "MAE_lo": 42.861777798873085,
+   "MAE_hi": 51.87933537711,
+   "PICP": 0.849265286775162,
+   "width": 161.0818328857422,
+   "interval_score": 278.2468839696015,
+   "pinball_avg": 12.524276922086953
+  },
+  {
+   "h": 12,
+   "MAE": 52.99021021308057,
+   "RMSE": 87.04139236280253,
+   "bias": -36.2796948179023,
+   "n": 6299,
+   "ext_recall": 0.21212121212121213,
+   "ext_precision": 0.6982097186700768,
+   "ext_F1": 0.3253873659117998,
+   "ext_events": 1287,
+   "ext_MAE": 144.58700705574944,
+   "MAE_lo": 47.485880533891894,
+   "MAE_hi": 58.14071597317961,
+   "PICP": 0.8153675186537546,
+   "width": 153.694091796875,
+   "interval_score": 335.6734428593499,
+   "pinball_avg": 14.426259082407979
+  },
+  {
+   "h": 24,
+   "MAE": 53.812631756831436,
+   "RMSE": 88.78017444874793,
+   "bias": -38.16261646227959,
+   "n": 6240,
+   "ext_recall": 0.20202020202020202,
+   "ext_precision": 0.7046070460704607,
+   "ext_F1": 0.3140096618357488,
+   "ext_events": 1287,
+   "ext_MAE": 147.7148977544943,
+   "MAE_lo": 48.5628226839828,
+   "MAE_hi": 59.13101973966956,
+   "PICP": 0.8193910256410256,
+   "width": 157.33164978027344,
+   "interval_score": 343.2070878779277,
+   "pinball_avg": 14.688890090933723
+  }
+ ],
+ "test_latency_ms_per_forecast": 0.056742462995994426,
+ "test": [
+  {
+   "h": 6,
+   "MAE": 46.98345528129622,
+   "RMSE": 82.46804372452937,
+   "bias": -23.602079195516612,
+   "n": 5436,
+   "ext_recall": 0.546916890080429,
+   "ext_precision": 0.785622593068036,
+   "ext_F1": 0.6448893572181243,
+   "ext_events": 1119,
+   "ext_MAE": 122.39013434266064,
+   "MAE_lo": 41.7638109845898,
+   "MAE_hi": 52.619300420083675,
+   "PICP": 0.8925680647534953,
+   "width": 177.3653564453125,
+   "interval_score": 287.33719200101996,
+   "pinball_avg": 12.6195290797462
+  },
+  {
+   "h": 12,
+   "MAE": 55.02223795579942,
+   "RMSE": 97.38875630636062,
+   "bias": -35.35354766529568,
+   "n": 5430,
+   "ext_recall": 0.3699731903485255,
+   "ext_precision": 0.7931034482758621,
+   "ext_F1": 0.5045703839122487,
+   "ext_events": 1119,
+   "ext_MAE": 154.6901434556622,
+   "MAE_lo": 48.39091565446042,
+   "MAE_hi": 61.96834063612349,
+   "PICP": 0.8519337016574585,
+   "width": 169.4797821044922,
+   "interval_score": 354.4459869992448,
+   "pinball_avg": 15.077806109019482
+  },
+  {
+   "h": 24,
+   "MAE": 57.57940639293075,
+   "RMSE": 100.05097458652833,
+   "bias": -36.239933755662705,
+   "n": 5418,
+   "ext_recall": 0.3583556747095621,
+   "ext_precision": 0.7304189435336976,
+   "ext_F1": 0.48081534772182255,
+   "ext_events": 1119,
+   "ext_MAE": 159.1117020914659,
+   "MAE_lo": 50.3139847447525,
+   "MAE_hi": 65.36533607600585,
+   "PICP": 0.8456995201181248,
+   "width": 175.026611328125,
+   "interval_score": 369.0918220831223,
+   "pinball_avg": 15.748098099904995
+  }
+ ],
+ "test2": [
+  {
+   "h": 6,
+   "MAE": 23.723223474866998,
+   "RMSE": 36.13126560294727,
+   "bias": -9.730216701822147,
+   "n": 8693,
+   "ext_recall": 0.5571302037201062,
+   "ext_precision": 0.7652068126520681,
+   "ext_F1": 0.6447975397232188,
+   "ext_events": 1129,
+   "ext_MAE": 56.514990438946235,
+   "MAE_lo": 21.900830493454777,
+   "MAE_hi": 25.73051778225057,
+   "PICP": 0.9350051765788565,
+   "width": 118.49821472167969,
+   "interval_score": 135.54700700349858,
+   "pinball_avg": 6.212987361786028
+  },
+  {
+   "h": 12,
+   "MAE": 27.861556677569457,
+   "RMSE": 42.822498598402895,
+   "bias": -16.56314036190939,
+   "n": 8693,
+   "ext_recall": 0.42072630646589904,
+   "ext_precision": 0.8050847457627118,
+   "ext_F1": 0.5526468877254217,
+   "ext_events": 1129,
+   "ext_MAE": 73.62378808831416,
+   "MAE_lo": 25.587784045044685,
+   "MAE_hi": 30.507658855045776,
+   "PICP": 0.9128034050385367,
+   "width": 118.57489013671875,
+   "interval_score": 152.5375359742289,
+   "pinball_avg": 7.185885045755263
+  },
+  {
+   "h": 24,
+   "MAE": 28.215453070983223,
+   "RMSE": 43.203506738372894,
+   "bias": -17.738680564157207,
+   "n": 8693,
+   "ext_recall": 0.4437555358724535,
+   "ext_precision": 0.828099173553719,
+   "ext_F1": 0.5778546712802768,
+   "ext_events": 1129,
+   "ext_MAE": 72.18989879681777,
+   "MAE_lo": 25.825469932015647,
+   "MAE_hi": 31.123263849290623,
+   "PICP": 0.9132635453813414,
+   "width": 125.17945098876953,
+   "interval_score": 159.75950867553678,
+   "pinball_avg": 7.365233989378808
+  }
+ ]
+}

@@ -90,23 +90,44 @@ def tabular(prob, t, h, variant):
     return pd.DataFrame(feats)
 
 
-def lightgbm(prob, t_tr, t_va, targets, variant_train, seed=0):
+def lightgbm(prob, t_tr, t_va, targets, variant_train, seed=0, extra_train=(), finetune=False):
     """Train per (horizon, quantile) on `prob` and predict every (problem, issue_times, variant)
-    in `targets`. Returns one frame per target."""
+    in `targets`. Returns one frame per target. `extra_train` = [(problem, issue_times), ...] are
+    pooled into the training set (regional sites; early stopping stays on Lahore val).
+    finetune=True is the tree analogue of pretrain -> fine-tune: boost on the regional sites only,
+    then continue boosting from that model on Lahore train (both stages stop early on Lahore val)."""
     outs = [[] for _ in targets]
     for h in EVAL_H:
         ytr, yva = prob.y[t_tr + h], prob.y[t_va + h]
         mtr, mva = np.isfinite(ytr), np.isfinite(yva)
         Xtr = tabular(prob, t_tr, h, variant_train)[mtr]
+        ytr = ytr[mtr]
+        X_lh, y_lh = Xtr, ytr
+        if extra_train:
+            xs, ys = ([], []) if finetune else ([Xtr], [ytr])
+            for p, t in extra_train:
+                yy = p.y[t + h]
+                mm = np.isfinite(yy)
+                xs.append(tabular(p, t, h, variant_train)[mm])
+                ys.append(yy[mm])
+            Xtr, ytr = pd.concat(xs, ignore_index=True), np.concatenate(ys)
+            mtr = np.ones(len(ytr), bool)
         Xva = tabular(prob, t_va, h, variant_train)[mva]
         Xte = [tabular(p, t, h, v) for p, t, v in targets]
         preds = [{} for _ in targets]
         for q in QUANTILES:
-            m = lgb.LGBMRegressor(objective="quantile", alpha=q, n_estimators=3000, learning_rate=0.03,
-                                  num_leaves=31, min_child_samples=50, subsample=0.8, subsample_freq=1,
-                                  colsample_bytree=0.8, reg_lambda=1.0, random_state=seed, verbose=-1)
-            m.fit(Xtr, ytr[mtr], eval_set=[(Xva, yva[mva])],
+            def new():
+                return lgb.LGBMRegressor(objective="quantile", alpha=q, n_estimators=3000, learning_rate=0.03,
+                                         num_leaves=31, min_child_samples=50, subsample=0.8, subsample_freq=1,
+                                         colsample_bytree=0.8, reg_lambda=1.0, random_state=seed, verbose=-1)
+            m = new()
+            m.fit(Xtr, ytr, eval_set=[(Xva, yva[mva])],
                   callbacks=[lgb.early_stopping(100, verbose=False)])
+            if finetune and extra_train:
+                m2 = new()
+                m2.fit(X_lh, y_lh, eval_set=[(Xva, yva[mva])], init_model=m.booster_,
+                       callbacks=[lgb.early_stopping(100, verbose=False)])
+                m = m2
             for i, X in enumerate(Xte):
                 preds[i][q] = np.expm1(m.predict(X))
         for i, (p, t, _) in enumerate(targets):
@@ -142,9 +163,18 @@ def main():
     ap.add_argument("--splits", default="val,test")
     ap.add_argument("--fire", action="store_true", help="A4: LightGBM with fire inputs")
     ap.add_argument("--upwind", action="store_true", help="A8: LightGBM with upwind monitors")
+    ap.add_argument("--pooled", type=int, default=0,
+                    help="LightGBM trained on Lahore + the N nearest regional sites (-1 = all): the fair "
+                         "tree-model counterpart of regional pretraining")
+    ap.add_argument("--pooled-ft", action="store_true",
+                    help="with --pooled: boost on the regional sites, then continue boosting on Lahore")
     args = ap.parse_args()
-    extra = args.fire or args.upwind
+    extra = args.fire or args.upwind or args.pooled
     suffix = ("_fire" if args.fire else "") + ("_upwind" if args.upwind else "")
+    ap_ft = args.pooled_ft
+    if args.pooled:
+        suffix += "_pooled" if args.pooled < 0 else f"_pooled{args.pooled}"
+        suffix += "_ft" if ap_ft else ""
     prob = build_problem(use_fire=args.fire, use_upwind=args.upwind)
     t_tr, t_va = prob.issue_times("train"), prob.issue_times("val")
     targets = [(prob, prob.issue_times(s), s) for s in args.splits.split(",")]
@@ -169,8 +199,19 @@ def main():
         runs["lgbm_cleantrain"] = ("oracle", "issued")      # mismatch control
     if extra:   # feature ablation: only the honest LightGBM, renamed
         runs = {f"lgbm{suffix}": ("noisy", "issued")}
+    extra_train = ()
+    if args.pooled:
+        from types import SimpleNamespace
+        from src.train import load_sources
+        src = load_sources(args.pooled, prob, SimpleNamespace(no_weather=False, no_mask=False))
+        # exactly the regional hours the neural models train on (the sites' last pre-cutoff year is
+        # held out there for pretraining early stopping, so it is left out here as well)
+        extra_train = [(p, p.issue_times("train")) for p in src]
+        print(f"pooled LightGBM: {len(src)} regional sites, "
+              f"{sum(len(t) for _, t in extra_train)} extra issue times")
     for name, (vtr, vte) in runs.items():
-        frames = lightgbm(prob, t_tr, t_va, [(p, t, vte) for p, t, _ in targets], vtr)
+        frames = lightgbm(prob, t_tr, t_va, [(p, t, vte) for p, t, _ in targets], vtr,
+                          extra_train=extra_train, finetune=args.pooled_ft)
         for (_, _, split), fr in zip(targets, frames):
             fr.to_parquet(PRED / f"{name}__{split}.parquet")
         print(f"  {name} done")

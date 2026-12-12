@@ -92,6 +92,30 @@ They are **not** model inputs. `src/visibility_check.py` uses them only as an in
 on the PM2.5 level (reference vs calibrated network) and as a daily visibility log for the
 current season.
 
+## Version 3 (Part III, 2026-12-12): regional pretraining tables
+Added `data/processed/igp_<openaq id>_hourly.parquet`: one table per regional reference monitor, with
+the same columns as the Lahore table (pm25, mask, ERA5 for the site's own 0.25° cell, calendar) and a
+`split` column (`train` up to 2022-06-30, `val` 2022-07-01 → 2023-06-30, used only for pretraining
+early stopping). Built by `src/regional.py` (`discover → select → download → weather → build`).
+
+* **Selection rule (frozen, `results/regional_sites.json`):** regulatory PM2.5 monitors on OpenAQ
+  (providers CPCB / caaqm / AirNow / StateAir) within 800 km of Lahore and north of
+  25.0° N, at least 240 days of October–January data before the
+  cutoff, de-duplicated within ~5 km, at most 4 per metro area. Excluded: Lahore's own
+  monitors and the cross-city test sites (Islamabad 8634, Peshawar 8088, Karachi 8156).
+* **Cutoff:** every hour ends on 2023-06-30, the end of Lahore's training split, so no
+  regional data overlaps Lahore validation, test or test-2.
+* **Size:** 24 sites, 397,422 valid hours (169,481 in
+  October–January), 13,256 hours above 250 µg/m³. Per-site counts:
+  `results/regional_sites_summary.csv`.
+* **QC:** the same rules as the Lahore reference monitor; median share removed
+  1.5% (max 9.5%).
+* **Coverage caveat:** the OpenAQ S3 archive is patchy for the state-board (CPCB) monitors
+  (typically 10–17k valid hours over 2018–2022). The US Embassy New Delhi BAM (OpenAQ 8118)
+  contributes 45,132 hours and a large share of the extreme hours.
+* **Not model inputs for Lahore at forecast time:** these tables are used only as extra training
+  examples. Nothing from them is fed to the Lahore forecaster when it issues a forecast.
+
 ## Known limitations
 * A single reference monitor, so this is a point forecast for one site, not a city-wide field.
 * No issued-forecast archive before 2024-01, so the training forecast error is simulated.

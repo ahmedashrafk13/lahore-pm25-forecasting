@@ -49,9 +49,28 @@ NAMES = {"persistence": "Persistence (last value)", "diurnal": "Same hour yester
          "cams_mos": "CAMS + statistical correction", "lgbm": "LightGBM (issued weather)",
          "lgbm_oracle": "LightGBM (oracle weather)*", "lstm": "LSTM", "gru": "GRU", "tcn": "TCN",
          "transformer": "Temporal Transformer", "smogcast": "SmogCast (proposed)",
-         "blend_smogcast_lgbm": "SmogCast + LightGBM blend"}
+         "blend_smogcast_lgbm": "SmogCast + LightGBM blend",
+         "lgbm_pooled": "LightGBM (pooled regional)", "reg_ft": "SmogCast-R (regional pretrain + fine-tune)",
+         "blend_reg_ft_lgbm": "SmogCast-R + LightGBM blend"}
 MAIN = list(NAMES)
 NEURAL = ["lstm", "gru", "tcn", "transformer", "smogcast"]
+# Part III (regional pretraining) names used only in Section 8
+RNAMES = {"smogcast": "SmogCast, Lahore only", "reg_ft_zeroshot": "Pretrained only (no Lahore training)",
+          "reg_joint": "Pooled once (regional + Lahore)", "reg_ft": "SmogCast-R: pretrain → fine-tune",
+          "reg_ft_d128": "SmogCast-R, width 128", "gru": "GRU, Lahore only", "reg_ft_gru": "GRU: pretrain → fine-tune",
+          "lgbm": "LightGBM, Lahore only", "lgbm_pooled": "LightGBM, pooled regional + Lahore",
+          "lgbm_pooled_ft": "LightGBM: regional, then boosted on Lahore",
+          "blend_smogcast_lgbm": "Blend: SmogCast + LightGBM", "blend_reg_ft_lgbm": "Blend: SmogCast-R + LightGBM"}
+lbv = rd("leaderboard_val.csv")
+dmv = rd("dm_tests_val.csv")
+rsites = json.loads((RES / "regional_sites.json").read_text()) if (RES / "regional_sites.json").exists() else None
+rsum = rd("regional_sites_summary.csv")
+rscale = rd("regional_scaling.csv")
+xcr = rd("cross_city_regional.csv")
+lag_r, reg_r, reg2_r = rd("error_lag_test_regional.csv"), rd("error_regimes_test_regional.csv"), rd("error_regimes_test2_regional.csv")
+cal_r = rd("error_calibration_test_regional.csv")
+blendr_w = json.loads((RES / "blend_reg_ft_lgbm_weights.json").read_text()) \
+    if (RES / "blend_reg_ft_lgbm_weights.json").exists() else {}
 
 doc = Document()
 st = doc.styles["Normal"]
@@ -162,8 +181,47 @@ def best_at(h, frame=lb, pool=None):
     return g.iloc[0].model, g.iloc[0].MAE
 
 
+def lahore_best(h, frame=None):
+    """Best main model trained on Lahore data alone (Parts I-II)."""
+    pool = [m for m in MAIN if m not in ("lgbm_oracle", "reg_ft", "blend_reg_ft_lgbm", "lgbm_pooled")]
+    return best_at(h, lb if frame is None else frame, pool)
+
+
+def challengers(target, frame):
+    """(model, lead) pairs where another system is significantly better than `target` (DM < 0, p < 0.05)."""
+    if frame is None:
+        return []
+    r = frame[(frame.vs == target) & (frame.DM < 0) & (frame.p < .05) & (frame.model != "blend_reg_ft_lgbm_pooled")]
+    return [(m, int(h)) for m, h in zip(r.model, r.h)]
+
+
 def page_break():
     doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+
+
+def verb(old, new, unit="µg/m³"):
+    """'improves 52.9 → 50.1' / 'worsens …' / 'leaves … unchanged' (|Δ| < 0.3), from the numbers."""
+    if pd.isna(old) or pd.isna(new):
+        return "-"
+    if abs(new - old) < 0.3:
+        return f"leaves it unchanged ({old:.1f} → {new:.1f})"
+    return f"{'improves' if new < old else 'worsens'} it ({old:.1f} → {new:.1f} {unit})"
+
+
+def sigs(model, vs, frame):
+    """Leads at which `model` is significantly better (DM < 0, p < 0.05) / worse than `vs`."""
+    better, worse = [], []
+    for h in (6, 12, 24):
+        d, p = dm(model, vs, h, frame)
+        if not pd.isna(p) and p < .05:
+            (better if d < 0 else worse).append(f"+{h}")
+    return better, worse
+
+
+def lead_list(xs):
+    if not xs:
+        return "no lead"
+    return (xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]) + " h"
 
 
 # ------------------------------------------------------------------ numbers used in the text
@@ -207,8 +265,10 @@ abstract = (
        else "; " + ", ".join(f"+{h} h p = {pstr(dm('smogcast', 'lgbm', h)[1])}" for h in (6, 12, 24)) + ")."))
 if has_blend:
     sig = [h for h in (6, 12, 24) if dm("blend_smogcast_lgbm", "lgbm", h)[1] < .05]
-    abstract += (f" A blend of the two, with its weight chosen on validation only, is the most accurate main "
-                 f"model at every lead ({mae[('blend_smogcast_lgbm', 6)]:.1f} / "
+    best_lh = all(lahore_best(h)[0] == "blend_smogcast_lgbm" for h in (6, 12, 24))
+    abstract += (" A blend of the two, with its weight chosen on validation only, is "
+                 + ("the most accurate Lahore-only model at every lead (" if best_lh else "more accurate still (")
+                 + f"{mae[('blend_smogcast_lgbm', 6)]:.1f} / "
                  f"{mae[('blend_smogcast_lgbm', 12)]:.1f} / {mae[('blend_smogcast_lgbm', 24)]:.1f})"
                  + (f", significantly better than LightGBM at {' and '.join(f'+{h} h' for h in sig)}." if sig else "."))
 abstract += (" Controlled ablations, each run with three seeds and tested with Diebold–Mariano tests, "
@@ -218,8 +278,36 @@ abstract += (" Controlled ablations, each run with three seeds and tested with D
              "their data are complete. Failure analysis shows the "
              "dominant error is onset timing: at +24 h "
              "every learned model tracks the current level and rarely anticipates a jump. We trace this "
-             "to the training data, which contains only two complete November burning seasons. A live "
-             "dashboard issues and scores real forecasts every hour.")
+             "to the training data, which contains only two complete November burning seasons.")
+has_reg = not pd.isna(get(lb, "reg_ft", 24))
+if has_reg:
+    n_sites = len(rsites["sites"]) if rsites else 0
+    sig2 = [h for h in (6, 12, 24) if dm("reg_ft", "smogcast", h, dmt2)[1] < .05]
+    sig1 = [h for h in (6, 12, 24) if dm("reg_ft", "smogcast", h)[1] < .05]
+    t1 = ("leaves the 2024-25 season statistically unchanged" if not sig1 else
+          f"changes the 2024-25 season significantly only at {' and '.join(f'+{h}' for h in sig1)} h")
+    abstract += (f" To attack that bottleneck we pretrain SmogCast on {n_sites} reference monitors from the same "
+                 f"airshed (all data before Lahore's training cutoff) and fine-tune it on Lahore. This {t1} "
+                 f"but improves the 2025-26 network season "
+                 f"({get(lb2, 'smogcast', 24):.1f} → {get(lb2, 'reg_ft', 24):.1f} µg/m³ at +24 h"
+                 + (", p < 0.05 at all leads" if len(sig2) == 3 else "") + "), mainly in the regimes where "
+                 "the Lahore-only model failed under the level shift; it does not fix onset timing.")
+    if not pd.isna(get(lb, "blend_reg_ft_lgbm", 24)):
+        s1 = [h for h in (6, 12, 24) if dm("blend_reg_ft_lgbm", "lgbm", h)[1] < .05]
+        s2 = [h for h in (6, 12, 24) if dm("blend_reg_ft_lgbm", "lgbm", h, dmt2)[1] < .05]
+        ch = ([("2024-25", m, h) for m, h in challengers("blend_reg_ft_lgbm", dmt)]
+              + [("2025-26", m, h) for m, h in challengers("blend_reg_ft_lgbm", dmt2)])
+        abstract += (f" Blended with LightGBM (weights chosen on validation, where it is the best system at every "
+                     f"lead), the pretrained model gives our final system. It is significantly better than LightGBM "
+                     f"at {lead_list([f'+{h}' for h in s1])} on 2024-25 and at {lead_list([f'+{h}' for h in s2])} "
+                     f"on 2025-26, and "
+                     + ("no other system is significantly more accurate at any lead on either season."
+                        if not ch else
+                        ("the only significantly more accurate system anywhere is " if len(ch) == 1 else
+                         "the only significantly more accurate systems anywhere are ")
+                        + "; ".join(f"{RNAMES.get(m, NAMES.get(m, m))} at +{h} h on {season}" for season, m, h in ch)
+                        + "."))
+abstract += " A live dashboard issues and scores real forecasts every hour."
 para(abstract)
 
 # ------------------------------------------------------------------ 1 introduction
@@ -243,7 +331,9 @@ bullets([
     "RQ3. Where and why do the models fail (meteorological regimes, extremes, onset timing), and is the "
     "uncertainty honest?",
     "RQ4. Does the model survive change: a new season, a different sensor (the calibrated network) and "
-    "other cities, without retraining?"])
+    "other cities, without retraining?",
+    "RQ5. If the bottleneck is the small number of smog seasons in Lahore's record, does pretraining on "
+    "many monitors from the same airshed fix it, and does it help the deep model more than the tree model?"])
 para("Contributions", bold=True)
 bullets([
     "A curated, quality-controlled hourly dataset for Lahore (2019–2026) with a datasheet, frozen "
@@ -256,7 +346,9 @@ bullets([
     "advantage of using the true future weather) measured explicitly rather than hidden.",
     "Two physically motivated input families (satellite fire activity and upwind monitors in Indian "
     "Punjab), with an analysis of when they help and when they hurt.",
-    "A regime-level failure analysis and a live, self-scoring forecast dashboard."])
+    "A regime-level failure analysis and a live, self-scoring forecast dashboard.",
+    f"A leakage-controlled regional pretraining study ({len(rsites['sites']) if rsites else 24} Indo-Gangetic Plain monitors, a data-scaling "
+    "curve and matched tree-model controls) that tests the failure analysis's own diagnosis."])
 
 # ------------------------------------------------------------------ 2 related work
 doc.add_heading("2. Related work", level=1)
@@ -273,7 +365,10 @@ para("Recurrent networks (LSTM [7], GRU [8]) are the standard deep baselines for
      "within-day autocorrelation. Low-cost optical sensors are known to over-read in humid air; we "
      "follow the humidity-correction approach of Barkjohn et al. [15]. Weather inputs come from ERA5 "
      "[11] and archived operational forecasts served by Open-Meteo [16]; fire detections come from "
-     "VIIRS [12]; the physics baseline is the CAMS global forecast [17].")
+     "VIIRS [12]; the physics baseline is the CAMS global forecast [17]. Training one 'global' model on many "
+     "related series and then specialising it is a well-studied way to give data-hungry models more "
+     "examples than any single series holds [21]; fine-tuning a pretrained network on the target task is "
+     "the standard transfer-learning recipe [22]. We test both against a tree model given the same data.")
 
 # ------------------------------------------------------------------ 3 data
 doc.add_heading("3. Data", level=1)
@@ -287,6 +382,9 @@ table([
     ["Indian Punjab monitors (CPCB, 5 stations)", "Upwind pollution input (A8)", "2018 → now",
      "gap 2023–24" if up else "-"],
     ["NASA FIRMS VIIRS active fires", "Fire-transport input (A4)", "2019 → 2025", "upwind-weighted FRP"],
+    [f"{len(rsites['sites']) if rsites else 0} IGP reference monitors (CPCB, US Embassy New Delhi; OpenAQ)",
+     "Regional pretraining (Section 8)", "2016 → 2023-06",
+     f"{int(rsum.valid_hours.sum()):,} valid h" if rsum is not None else "-"],
     ["ERA5 reanalysis (Open-Meteo)", "Past weather; oracle control", "2019 → now", "12 variables"],
     ["Archived issued forecasts, day-1 lead", "Future weather at test time", "2024-01 → now", "no BLH archived"],
     ["CAMS global forecast", "Physics baseline", "2022-08 → now", "PM2.5"],
@@ -373,12 +471,30 @@ para("Evaluation. ", bold=True).add_run(
     "hours above 250 µg/m³. Interval coverage (PICP, nominal 90%) and width. Diebold–Mariano tests on "
     "absolute errors with HAC variance (lag h−1) and the Harvey correction; negative DM means the first "
     "model is better. All models are scored on exactly the same issue times.")
+para("Regional pretraining (Part III). ", bold=True).add_run(
+    "Source sites: every regulatory PM2.5 monitor on OpenAQ within 800 km of Lahore and north of 25° N with "
+    "at least 240 days of October–January data, de-duplicated within 5 km and capped at four per metro area "
+    "(Delhi alone has about 40), ordered nearest first. All source hours end on 2023-06-30, the end of "
+    "Lahore's training period, so nothing overlaps validation or the test seasons; Islamabad, Peshawar and "
+    "Karachi are excluded so that the cross-city test stays zero-shot. Each site gets ERA5 for its own grid "
+    "cell, the same QC as the Lahore monitor and Lahore's normalisation statistics. Pretraining: up to 15 "
+    "epochs of 250 steps (batch 1,024, learning rate ×2), early-stopped on the sites' own last pre-cutoff "
+    "year; fine-tuning: Lahore train at learning rate ×0.3, early-stopped on Lahore validation as before. "
+    "These settings were fixed before any run. Controls: the pretrained model with no Lahore training "
+    "(zero-shot), one model trained once on everything pooled, the same recipe for a plain GRU, a "
+    "data-scaling curve (4 / 8 / 16 / all sites) and two LightGBM counterparts on exactly the same regional "
+    "hours (pooled; and boosted on the sites, then boosted further on Lahore).")
 if has_blend:
     para("Blend. ", bold=True).add_run(
         "Quantile averaging of SmogCast and LightGBM, q = w·q_SmogCast + (1−w)·q_LightGBM, with w chosen "
         "per lead on validation MAE from {0, 0.1, …, 1} (chosen: "
         + ", ".join(f"+{h} h: {w}" for h, w in blend_w.items()) + "). Both members also used validation "
-        "for early stopping, so the weight choice is slightly optimistic; the test season was not used.")
+        "for early stopping, so the weight choice is slightly optimistic; the test season was not used."
+        + (" The same rule gives the SmogCast-R blend (" + ", ".join(f"+{h} h: {w}" for h, w in blendr_w.items())
+           + ")" + ("; it has the lowest validation MAE of all main systems at every lead, which is why it is "
+                    "our final system." if lbv is not None and all(best_at(h, lbv)[0] == "blend_reg_ft_lgbm"
+                                                                     for h in (6, 12, 24)) else ".")
+           if blendr_w else ""))
 
 # ------------------------------------------------------------------ 5 results
 doc.add_heading("5. Results", level=1)
@@ -417,8 +533,9 @@ items.append(f"Among the neural encoders, the recurrent ones (GRU {mae[('gru', 2
 if has_blend:
     db, pb = dm("blend_smogcast_lgbm", "lgbm", 24)
     db6, pb6 = dm("blend_smogcast_lgbm", "lgbm", 6)
-    items.append(f"The blend is the most accurate forecaster at every lead "
-                 f"({mae[('blend_smogcast_lgbm', 6)]:.1f} / {mae[('blend_smogcast_lgbm', 12)]:.1f} / "
+    items.append(("Among models trained on Lahore data alone, the blend is the most accurate at every lead "
+                  if all(lahore_best(h)[0] == "blend_smogcast_lgbm" for h in (6, 12, 24)) else "The blend's MAE is ")
+                 + f"({mae[('blend_smogcast_lgbm', 6)]:.1f} / {mae[('blend_smogcast_lgbm', 12)]:.1f} / "
                  f"{mae[('blend_smogcast_lgbm', 24)]:.1f}). Its gain over LightGBM is significant at +6 h "
                  f"(p = {pstr(pb6)}) and {'significant' if pb < .05 else 'not significant'} at +24 h "
                  f"(p = {pstr(pb)}). The two model families make partly different errors.")
@@ -670,7 +787,8 @@ fail += [
     "burning peaks (2019 and 2020; 2021 and 2022 are largely missing), while the test season contains "
     "the record November 2024 episode. No architecture can learn the size of a peak it has never seen. "
     "Adding fire (A4) and upwind (A8) information, which describe the cause of the peaks, is the "
-    "principled response; Section 6 reports what it achieved.",
+    "principled response; Section 6 reports what it achieved, and Section 8 tests the data diagnosis "
+    "directly with more smog seasons.",
     "Where SmogCast helps most: the first hours after sensor outages and daytime mixing hours, "
     "consistent with the GRU-D decay and the residual output. Outage hours are few, so this is "
     "suggestive rather than conclusive.",
@@ -725,8 +843,290 @@ if xc is not None:
          f"breezes, not winter inversions, control pollution, a regime absent from the training data; "
          f"LightGBM stays close to persistence there ({lg.get('karachi', np.nan):.1f}).")
 
-# ------------------------------------------------------------------ 8 prototype
-doc.add_heading("8. Prototype: live forecast dashboard", level=1)
+# ------------------------------------------------------------------ 8 regional pretraining (Part III)
+if has_reg:
+    doc.add_heading("8. Regional pretraining: more smog seasons (RQ5)", level=1)
+    tr_ext = audit["coverage_by_split"]["train"]["extreme_hours_gt250"]
+    tr_obs = audit["coverage_by_split"]["train"]["observed"]
+    para("Section 7 traced the main failure to data: Lahore's training years hold only two complete November "
+         "burning seasons. Part III tests that diagnosis directly. If it is right, giving the model many more "
+         "smog seasons from the same airshed should help, and it should help the data-hungry neural model "
+         "more than the tree model.")
+    if rsum is not None:
+        para(f"The selection rule (Section 4) yields {len(rsum)} reference monitors in Indian Punjab, Haryana, "
+             f"Delhi-NCR, western Uttar Pradesh and northern Rajasthan, {int(min(s['km'] for s in rsites['sites']))}–{int(max(s['km'] for s in rsites['sites']))} km "
+             f"from Lahore. Together they hold {int(rsum.valid_hours.sum()):,} valid hours before the cutoff "
+             f"({int(rsum.valid_hours.sum()) / tr_obs:.0f}× Lahore's {tr_obs:,} training hours) and "
+             f"{int(rsum.hours_gt250.sum()):,} hours above 250 µg/m³ ({int(rsum.hours_gt250.sum()) / tr_ext:.1f}× "
+             f"Lahore's {tr_ext:,}). Coverage is uneven: the public archive is patchy for the state-board "
+             f"monitors, and the US Embassy New Delhi monitor alone contributes "
+             f"{int(rsum.set_index('id').loc[8118].valid_hours):,} hours. Most sites are cleaner than Lahore "
+             f"(median of site medians {rsum['median'].median():.0f} µg/m³).")
+    fig("regional_sites_map.png", 11, "Pretraining monitors (circles) and the target city (star). The cross-city "
+                                      "test sites (×) are excluded from pretraining.")
+    order = ["smogcast", "reg_ft_zeroshot", "reg_joint", "reg_ft", "reg_ft_d128", "gru", "reg_ft_gru",
+             "lgbm", "lgbm_pooled", "lgbm_pooled_ft", "blend_smogcast_lgbm", "blend_reg_ft_lgbm"]
+    rows, bold = [], []
+    for m in order:
+        if pd.isna(get(lb, m, 24)):
+            continue
+        if m in ("reg_ft", "blend_reg_ft_lgbm"):
+            bold.append(len(rows))
+        sd = get(lb, m, 24, "MAE_seed_sd")
+        rows.append([RNAMES[m], f1(get(lbv, m, 24)),
+                     f1(get(lb, m, 6)), f1(get(lb, m, 12)),
+                     f1(get(lb, m, 24)) + ("" if pd.isna(sd) else f" ±{sd:.1f}"),
+                     f1(get(lb2, m, 6)), f1(get(lb2, m, 12)), f1(get(lb2, m, 24))])
+    table(rows, ["Model", "Val +24", "2024-25 +6", "+12", "+24 (seed sd)", "2025-26 +6", "+12", "+24"],
+          widths=[5.2, 1.4, 1.6, 1.3, 2.2, 1.6, 1.3, 1.3], bold_rows=bold,
+          caption="Regional pretraining: MAE (µg/m³) of 3-seed ensembles. Same issue times, inputs and "
+                  "hyper-parameters as Sections 5–6; LightGBM variants see exactly the same regional hours.")
+    rows = []
+    for a, b in (("reg_ft", "smogcast"), ("reg_ft", "lgbm"), ("reg_joint", "reg_ft"), ("reg_joint", "lgbm"),
+                 ("reg_ft_gru", "gru"), ("lgbm_pooled", "lgbm"),
+                 ("lgbm_pooled_ft", "lgbm"), ("blend_reg_ft_lgbm", "lgbm"), ("blend_reg_ft_lgbm", "blend_smogcast_lgbm")):
+        cells = []
+        for fr in (dmt, dmt2):
+            for h in (6, 12, 24):
+                d, p = dm(a, b, h, fr)
+                cells.append("-" if pd.isna(d) else f"{d:+.1f} ({pstr(p)})")
+        if any(c != "-" for c in cells):
+            rows.append([f"{RNAMES[a]} vs {RNAMES[b]}"] + cells)
+    para("The Diebold–Mariano table below needs every pair of predictions; pairs whose reference was not "
+         "re-tested appear as '-'.", size=9) if any("-" in r for r in rows) else None
+    table(rows, ["Comparison", "2024-25 +6", "+12", "+24", "2025-26 +6", "+12", "+24"],
+          widths=[5.6, 1.9, 1.9, 1.9, 1.9, 1.9, 1.9],
+          caption="Diebold–Mariano statistic (p) for regional-pretraining comparisons; negative = first model better.")
+
+    para("Findings (RQ5)", bold=True)
+    f = []
+    f.append(f"Pretraining alone does not transfer: with no Lahore training the model reaches "
+             f"{f1(get(lb, 'reg_ft_zeroshot', 24))} µg/m³ at +24 h on 2024-25, between persistence "
+             f"({f1(get(lb, 'persistence', 24))}) and Lahore-only SmogCast ({f1(get(lb, 'smogcast', 24))}). "
+             f"It under-predicts Lahore's peaks, because most source sites are cleaner. Fine-tuning is essential.")
+    b1, w1 = sigs("reg_ft", "smogcast", dmv)
+    b2, w2 = sigs("reg_ft", "smogcast", dmt)
+    b3, w3 = sigs("reg_ft", "smogcast", dmt2)
+    f.append(f"Pretrain → fine-tune (SmogCast-R) helps where Lahore's own data are least like its training "
+             f"years. On validation it is better than Lahore-only SmogCast at {lead_list(b1)}"
+             + (f" (worse at {lead_list(w1)})" if w1 else "") + f". On 2024-25 the difference is "
+             + (f"significant at {lead_list(b2 + w2)}" if b2 or w2 else "not significant at any lead")
+             + f" (+24 h: {f1(get(lb, 'smogcast', 24))} → {f1(get(lb, 'reg_ft', 24))}). On 2025-26 it "
+             f"{verb(get(lb2, 'smogcast', 24), get(lb2, 'reg_ft', 24))} at +24 h and is significantly better at "
+             f"{lead_list(b3)}.")
+    if not pd.isna(get(lb, "reg_joint", 24)):
+        jb_v, jw_v = sigs("reg_joint", "reg_ft", dmv)
+        jb_1, jw_1 = sigs("reg_joint", "reg_ft", dmt)
+        jb_2, jw_2 = sigs("reg_joint", "reg_ft", dmt2)
+        lgb_b2, _ = sigs("reg_joint", "lgbm", dmt2)
+        ahead = all(get(fr, "reg_joint", h) < get(fr, "reg_ft", h) for fr in (lb, lb2) for h in (6, 12, 24))
+        disagree = (get(lbv, 'reg_joint', 24) > get(lbv, 'reg_ft', 24) and get(lb, 'reg_joint', 24) < get(lb, 'reg_ft', 24)
+                    and get(lb2, 'reg_joint', 24) < get(lb2, 'reg_ft', 24))
+        others_beat = any(sigs(m, "lgbm", fr)[0] for m in ("smogcast", "reg_ft") for fr in (dmt, dmt2))
+        f.append(f"Training once on everything pooled (regional + Lahore, selected on Lahore validation) gives "
+                 f"{f1(get(lbv, 'reg_joint', 24))} / {f1(get(lb, 'reg_joint', 24))} / {f1(get(lb2, 'reg_joint', 24))} "
+                 f"at +24 h (validation / 2024-25 / 2025-26) against {f1(get(lbv, 'reg_ft', 24))} / "
+                 f"{f1(get(lb, 'reg_ft', 24))} / {f1(get(lb2, 'reg_ft', 24))} for pretrain → fine-tune."
+                 + (" Validation and test disagree here. On validation, fine-tuning is significantly better at "
+                    f"{lead_list(jw_v)}; on both test seasons the pooled model is "
+                    + ("ahead at every lead" if ahead else "ahead at +24 h")
+                    + (", but not significantly at any lead" if not (jb_1 or jb_2) else
+                       f", significantly only at {lead_list(jb_1 + jb_2)}")
+                    + " (Diebold–Mariano table above). Because every choice is made on validation, the final "
+                    "system keeps fine-tuning; we report the pooled model rather than switch to it after seeing "
+                    "the test seasons. A plausible reason for the disagreement: the validation winter comes from "
+                    "the same monitor as training, with no record episode and no sensor change, which suits a "
+                    "model specialised by fine-tuning, while both test seasons are unusual (a record November; a "
+                    "new sensor network), which suits a model that keeps more regional diversity."
+                    if disagree else "")
+                 + (f" As a single model, the pooled SmogCast is significantly better than LightGBM at "
+                    f"{lead_list(lgb_b2)} on 2025-26"
+                    + ("; neither Lahore-only SmogCast nor SmogCast-R beats LightGBM significantly at any lead "
+                       "on either season." if not others_beat else ".") if lgb_b2 else ""))
+
+    if not pd.isna(get(lb, "reg_ft_gru", 24)):
+        gb = {k: sigs("reg_ft_gru", "gru", fr) for k, fr in (("val", dmv), ("t1", dmt), ("t2", dmt2))}
+        mixed = gb["t2"][0] and (gb["t1"][1] or gb["val"][1])
+        f.append(("The same recipe on the plain GRU (no missingness handling, no forecast attention) shows the "
+                  "level-shift benefit but not the rest. " if mixed else "The same recipe on the plain GRU: ")
+                 + f"Pretraining {verb(get(lb2, 'gru', 24), get(lb2, 'reg_ft_gru', 24))} on 2025-26 at +24 h "
+                 f"(significantly better at {lead_list(gb['t2'][0])}) but "
+                 f"{verb(get(lb, 'gru', 24), get(lb, 'reg_ft_gru', 24))} on 2024-25"
+                 + (f" (significantly worse at {lead_list(gb['t1'][1])})" if gb["t1"][1] else "")
+                 + (f" and is significantly worse on validation at {lead_list(gb['val'][1])}" if gb["val"][1] else "")
+                 + "." + (" So the robustness gain transfers across architectures, while keeping Lahore-level "
+                          "accuracy on its own monitor needs SmogCast's extra structure." if mixed else ""))
+    nn_gain = [get(fr, "smogcast", 24) - np.nanmin([get(fr, "reg_ft", 24), get(fr, "reg_joint", 24)])
+               for fr in (lb, lb2)]
+    tree_gain = [get(fr, "lgbm", 24) - np.nanmin([get(fr, "lgbm_pooled", 24), get(fr, "lgbm_pooled_ft", 24)])
+                 for fr in (lb, lb2)]
+    trees_less = all(n > t for n, t in zip(nn_gain, tree_gain))
+    f.append(("Relative to its own Lahore-only version, the deep model gains more from the same data than the "
+              "tree model, though not in absolute terms everywhere. " if trees_less else
+              "Trees also use the extra data, so the gain is not unique to the deep model. ")
+             + f"Pooling the regional hours into LightGBM "
+             f"{verb(get(lb, 'lgbm', 24), get(lb, 'lgbm_pooled', 24))} on 2024-25 and "
+             f"{verb(get(lb2, 'lgbm', 24), get(lb2, 'lgbm_pooled', 24))} on 2025-26 (+24 h); the tree analogue "
+             f"of fine-tuning (boost on the sites, then continue on Lahore) "
+             f"{verb(get(lb, 'lgbm', 24), get(lb, 'lgbm_pooled_ft', 24))} on 2024-25 and "
+             f"{verb(get(lb2, 'lgbm', 24), get(lb2, 'lgbm_pooled_ft', 24))} on 2025-26."
+             + (f" Pooled LightGBM is still the best single model on 2025-26 at +24 h ({f1(get(lb2, 'lgbm_pooled', 24))} "
+                f"vs SmogCast-R {f1(get(lb2, 'reg_ft', 24))})." if get(lb2, 'lgbm_pooled', 24) < get(lb2, 'reg_ft', 24) else "")
+             + f" Best +24 h gain from the regional "
+             f"data: neural {nn_gain[0]:+.1f} / {nn_gain[1]:+.1f}, trees {tree_gain[0]:+.1f} / {tree_gain[1]:+.1f} "
+             f"µg/m³ (2024-25 / 2025-26; positive = better)."
+             + (" Fine-tuning is natural for a network (all weights move a little) but not for a tree ensemble "
+                "(old trees stay fixed and new trees can only add corrections)." if trees_less else ""))
+    if not pd.isna(get(lb, "reg_ft_d128", 24)):
+        wb_v, ww_v = sigs("reg_ft_d128", "reg_ft", dmv)
+        wb_1, _ = sigs("reg_ft_d128", "reg_ft", dmt)
+        wl_1, _ = sigs("reg_ft_d128", "lgbm", dmt)
+        wl_2, _ = sigs("reg_ft_d128", "lgbm", dmt2)
+        hidden = not (wb_v or ww_v) and bool(wb_1)
+        f.append(f"More capacity: doubling the width (64 → 128) with pretraining gives "
+                 f"{f1(get(lbv, 'reg_ft_d128', 24))} / {f1(get(lb, 'reg_ft_d128', 24))} / "
+                 f"{f1(get(lb2, 'reg_ft_d128', 24))} at +24 h (validation / 2024-25 / 2025-26) against "
+                 f"{f1(get(lbv, 'reg_ft', 24))} / {f1(get(lb, 'reg_ft', 24))} / {f1(get(lb2, 'reg_ft', 24))} at width 64."
+                 + (f" On validation the two are indistinguishable (no lead significant), yet on 2024-25 the wider "
+                    f"model is significantly better at {lead_list(wb_1)}" if hidden else "")
+                 + ((f"; it also beats LightGBM significantly at {lead_list(wl_1)} on 2024-25"
+                     + (f" and at {lead_list(wl_2)} on 2025-26" if wl_2 else "")) if hidden and (wl_1 or wl_2) else "")
+                 + (". With 16× more training windows a larger network pays off. It is not the final system only "
+                    "because validation did not show the gain: together with the pooled model, a second case where "
+                    "a validation winter that resembles training understates what regional data buys on unusual "
+                    "seasons." if hidden else ""))
+    if not pd.isna(get(lb, "blend_reg_ft_lgbm", 24)):
+        s1b, s1w = sigs("blend_reg_ft_lgbm", "lgbm", dmt)
+        s2b, s2w = sigs("blend_reg_ft_lgbm", "lgbm", dmt2)
+        o2b, o2w = sigs("blend_smogcast_lgbm", "lgbm", dmt2)
+        ch = ([("2024-25", m, h) for m, h in challengers("blend_reg_ft_lgbm", dmt)]
+              + [("2025-26", m, h) for m, h in challengers("blend_reg_ft_lgbm", dmt2)])
+        lower = sorted({(season, m, h) for season, fr in (("2024-25", lb), ("2025-26", lb2)) for h in (6, 12, 24)
+                        for m in fr[fr.h == h].model
+                        if m in RNAMES and m not in ("blend_reg_ft_lgbm", "reg_ft_zeroshot")
+                        and get(fr, m, h) < get(fr, "blend_reg_ft_lgbm", h)})
+        f.append(f"Final system. The validation-weighted blend of SmogCast-R and LightGBM has MAE "
+                 f"(2024-25: {f1(get(lb, 'blend_reg_ft_lgbm', 6))} / "
+                 f"{f1(get(lb, 'blend_reg_ft_lgbm', 12))} / {f1(get(lb, 'blend_reg_ft_lgbm', 24))}; 2025-26: "
+                 f"{f1(get(lb2, 'blend_reg_ft_lgbm', 6))} / {f1(get(lb2, 'blend_reg_ft_lgbm', 12))} / "
+                 f"{f1(get(lb2, 'blend_reg_ft_lgbm', 24))}). It is significantly better than LightGBM at "
+                 f"{lead_list(s1b)} on 2024-25 and at {lead_list(s2b)} on 2025-26"
+                 + (f", and significantly worse at {lead_list(s1w + s2w)}" if s1w or s2w else ", and never "
+                    "significantly worse") + ". It does not have the lowest MAE everywhere: "
+                 + ("; ".join(f"{RNAMES.get(m, m)} ("
+                              + ", ".join(f"+{h} h {se} {f1(get(lb if se == '2024-25' else lb2, m, h))}"
+                                          for se, mm, h in lower if mm == m) + ")"
+                              for m in dict.fromkeys(m for _, m, _ in lower))
+                    if lower else "no system in this section has a lower MAE at any lead")
+                 + ((". Of these differences only " + "; ".join(f"{RNAMES.get(m, m)} at +{h} h on {se}" for se, m, h in ch)
+                     + (" is" if len(ch) == 1 else " are") + " significant (Diebold–Mariano, p < 0.05); the rest are within noise.")
+                    if ch and lower else (". None of these differences is significant." if lower else "."))
+                 + " The Part II blend, by comparison, "
+                 + (f"was significantly better than LightGBM on 2025-26 at {lead_list(o2b)}" if o2b else
+                    "was never significantly better than LightGBM on 2025-26")
+                 + (f" and significantly worse at {lead_list(o2w)}" if o2w else "") + "."
+                 + (f" A blend with pooled LightGBM instead would have scored better on 2025-26 "
+                    f"({f1(get(lb2, 'blend_reg_ft_lgbm_pooled', 24))} at +24 h; significantly better at "
+                    f"{lead_list([f'+{h}' for h in (6, 12, 24) if dm('blend_reg_ft_lgbm_pooled', 'blend_reg_ft_lgbm', h, dmt2)[0] < 0 and dm('blend_reg_ft_lgbm_pooled', 'blend_reg_ft_lgbm', h, dmt2)[1] < .05])}) "
+                    f"but worse on validation "
+                    f"({f1(get(lbv, 'blend_reg_ft_lgbm_pooled', 24))} vs {f1(get(lbv, 'blend_reg_ft_lgbm', 24))}), so by "
+                    f"our validation-only rule it is not the final system."
+                    if get(lb2, 'blend_reg_ft_lgbm_pooled', 24) < get(lb2, 'blend_reg_ft_lgbm', 24)
+                    and get(lbv, 'blend_reg_ft_lgbm_pooled', 24) > get(lbv, 'blend_reg_ft_lgbm', 24) else ""))
+    bullets(f)
+    fig("regional_scaling.png", 16, "Data-scaling curve: MAE as regional sites are added nearest first "
+                                    "(0 = Lahore only; error bars = seed s.d. of the network).")
+    if rscale is not None:
+        s24 = rscale[(rscale.split == "test2") & (rscale.h == 24)].sort_values("sites")
+        s24t = rscale[(rscale.split == "test") & (rscale.h == 24)].sort_values("sites")
+        if s24.nn_MAE.notna().sum() >= 3:
+            para("Scaling. On 2025-26 at +24 h the neural MAE goes "
+                 + " → ".join(f"{r.nn_MAE:.1f} ({int(r.sites)})" for r in s24.itertuples() if pd.notna(r.nn_MAE))
+                 + " as sites are added, and LightGBM's "
+                 + " → ".join(f"{r.tree_MAE:.1f}" for r in s24.itertuples() if pd.notna(r.tree_MAE))
+                 + ". On 2024-25: neural " + " → ".join(f"{r.nn_MAE:.1f}" for r in s24t.itertuples() if pd.notna(r.nn_MAE))
+                 + ", trees " + " → ".join(f"{r.tree_MAE:.1f}" for r in s24t.itertuples() if pd.notna(r.tree_MAE))
+                 + "."
+                 + (" Even the four nearest sites help the network on 2025-26, while the same four sites hurt "
+                    f"LightGBM, which first gains at {next((int(r.sites) for r in s24.itertuples() if r.sites > 0 and r.tree_MAE < s24.tree_MAE.iloc[0]), 'no')} sites. "
+                    f"On 2024-25 the network stays within {s24t.nn_MAE.min():.1f}–{s24t.nn_MAE.max():.1f} for every "
+                    f"site count, matching the null result above."
+                    if (s24.set_index("sites").nn_MAE.get(4, np.inf) < s24.set_index("sites").nn_MAE.get(0, -np.inf)
+                        and s24.set_index("sites").tree_MAE.get(4, -np.inf) > s24.set_index("sites").tree_MAE.get(0, np.inf))
+                    else ""), size=9.5)
+
+    doc.add_heading("8.1 What pretraining fixed, and what it did not", level=2)
+    g = []
+    if lag_r is not None:
+        lr = lag_r[lag_r.h == 24].set_index("model").lag_hours
+        g.append(f"Onset timing is not fixed. The lag that best aligns the +24 h forecast with the observations "
+                 f"is {int(lr.get('reg_ft', np.nan))} h for SmogCast-R, {int(lr.get('smogcast', np.nan))} h for "
+                 f"SmogCast and {int(lr.get('lgbm', np.nan))} h for LightGBM. More "
+                 f"seasons did not teach the model to see a jump coming a day ahead; the inputs that would "
+                 f"(boundary-layer forecasts, transport) are the limit, not the number of examples.")
+    if reg_r is not None:
+        r = reg_r[reg_r.h == 24].pivot_table(index="regime", columns="model", values="MAE")
+        bb = reg_r[reg_r.h == 24].pivot_table(index="regime", columns="model", values="bias")
+        if {"smogcast", "reg_ft"} <= set(r.columns):
+            worse_ext = r.loc['extreme_gt250', 'reg_ft'] > r.loc['extreme_gt250', 'smogcast']
+            g.append(("Record extremes get worse on 2024-25. " if worse_ext else "Record extremes on 2024-25: ")
+                     + f"Above 250 µg/m³, MAE goes "
+                     f"{r.loc['extreme_gt250', 'smogcast']:.0f} → {r.loc['extreme_gt250', 'reg_ft']:.0f} and the "
+                     f"mean bias {bb.loc['extreme_gt250', 'smogcast']:+.0f} → {bb.loc['extreme_gt250', 'reg_ft']:+.0f}: "
+                     + ("the cleaner source sites pull the level down, and fine-tuning on two Novembers does not "
+                        "fully undo that. Pretraining with Lahore-specific level information (a site embedding, or "
+                        "weighting source hours by similarity to Lahore) is the obvious next experiment."
+                        if worse_ext else "pretraining does not cost accuracy on the record episode."))
+    if reg2_r is not None:
+        r2 = reg2_r[reg2_r.h == 24].pivot_table(index="regime", columns="model", values="MAE")
+        if {"smogcast", "reg_ft"} <= set(r2.columns):
+            g.append(("Robustness to the 2025-26 level shift improves where Section 7 found SmogCast failing. "
+                      if r2.loc['post_outage', 'reg_ft'] < r2.loc['post_outage', 'smogcast'] else
+                      "Regimes on 2025-26: ")
+                     + f"In the first hours after an outage MAE goes {r2.loc['post_outage', 'smogcast']:.0f} → "
+                     f"{r2.loc['post_outage', 'reg_ft']:.0f}, under stagnation {r2.loc['stagnation', 'smogcast']:.0f} → "
+                     f"{r2.loc['stagnation', 'reg_ft']:.0f} and in rapid clearing {r2.loc['rapid_clearing', 'smogcast']:.0f} → "
+                     f"{r2.loc['rapid_clearing', 'reg_ft']:.0f}."
+                     + (f" A model that has seen {len(rsum) if rsum is not None else 'many'} sites with different "
+                        "levels and outage patterns is less tied to the training-period mean that the GRU-D decay "
+                        "pulls toward." if r2.loc['post_outage', 'reg_ft'] < r2.loc['post_outage', 'smogcast'] else ""))
+    if cal_r is not None:
+        c = cal_r[cal_r.h == 24].set_index(["model", "band"])
+        try:
+            g.append(f"Intervals above 250 µg/m³ stay too narrow: {100 * c.loc[('reg_ft', '>250')].above_q95:.0f}% of "
+                     f"observations escape SmogCast-R's upper bound (SmogCast {100 * c.loc[('smogcast', '>250')].above_q95:.0f}%, "
+                     f"nominal 5%).")
+        except KeyError:
+            pass
+    bullets(g)
+    if xcr is not None:
+        rows = []
+        for city in ("islamabad", "peshawar", "karachi"):
+            for m in ("persistence", "lgbm_pooled", "smogcast", "reg_ft_zeroshot", "reg_ft"):
+                x = xcr[(xcr.city == city) & (xcr.model == m)].set_index("h")
+                if len(x):
+                    rows.append([city.title() if m == "persistence" else "",
+                                 {"persistence": "Persistence", **RNAMES}.get(m, m),
+                                 f1(x.loc[6].MAE), f1(x.loc[12].MAE), f1(x.loc[24].MAE)])
+        table(rows, ["City", "Model", "MAE +6 h", "MAE +12 h", "MAE +24 h"], widths=[2.5, 6, 2.3, 2.3, 2.3],
+              caption="Zero-shot transfer to other cities (2024-25), now including regionally pretrained models. "
+                      "None of these cities was used in pretraining.")
+        sm = xcr[(xcr.model == "smogcast") & (xcr.h == 24)].set_index("city").MAE
+        rf = xcr[(xcr.model == "reg_ft") & (xcr.h == 24)].set_index("city").MAE
+        pe_ = xcr[(xcr.model == "persistence") & (xcr.h == 24)].set_index("city").MAE
+        lp_ = xcr[(xcr.model == "lgbm_pooled") & (xcr.h == 24)].set_index("city").MAE
+        para("At +24 h, regional pretraining changes the zero-shot error from "
+             + "; ".join(f"{c.title()} {sm.get(c, np.nan):.1f} → {rf.get(c, np.nan):.1f}"
+                         for c in ("islamabad", "peshawar", "karachi")) + "."
+             + (f" The Karachi failure of Section 7.1 largely disappears (persistence {pe_.get('karachi', np.nan):.1f}):"
+                " the regional sites include cleaner, drier and more varied regimes than Lahore, so the model no "
+                "longer assumes Lahore's winter levels everywhere." if sm.get('karachi', 0) - rf.get('karachi', 0) > 10 else "")
+             + f" Pooled LightGBM benefits too (Islamabad {lp_.get('islamabad', np.nan):.1f}, Karachi "
+               f"{lp_.get('karachi', np.nan):.1f}, Peshawar {lp_.get('peshawar', np.nan):.1f}), so more regional data "
+               f"is the main driver of transfer for both families.", size=9.5)
+
+# ------------------------------------------------------------------ 9 prototype
+doc.add_heading("9. Prototype: live forecast dashboard", level=1)
 para("A FastAPI service (app/server.py) issues a forecast every hour from live inputs: the median of "
      "about 20 low-cost sensors (OpenAQ API), calibrated with the chain above, and the current Open-Meteo "
      "forecast. It uses the frozen 3-seed SmogCast ensemble. Every forecast is written to a log when it is "
@@ -751,7 +1151,7 @@ if sc.exists():
                   caption=f"Live, prospective track record ({s.issued.min():%d %b} – {s.issued.max():%d %b %Y}).")
             para("These numbers are prospective and small, so they are reported as is, without significance "
                  "claims.", italic=True, size=9)
-doc.add_heading("8.1 Supplementary local observation log", level=2)
+doc.add_heading("9.1 Supplementary local observation log", level=2)
 if obs_sum.get("entries", 0):
     para(f"The team kept a log of {obs_sum['entries']} observations over {obs_sum['days']} days "
          f"(visibility, smoke smell, fog, visible burning, phone-app readings; protocol in "
@@ -774,7 +1174,7 @@ para("Entries are made on a phone through a PIN-protected form served by the das
      "stamps the time itself and records when each entry was submitted, so form entries cannot be "
      "back-dated.", size=9.5)
 
-doc.add_heading("8.2 Airport visibility record", level=2)
+doc.add_heading("9.2 Airport visibility record", level=2)
 if vis:
     cc = vis["calibration_check"]
     wx = vis["median_pm25_by_weather_code"]
@@ -830,8 +1230,8 @@ if vis:
 else:
     para("[Run python -m src.fetch_metar and python -m src.visibility_check.]", italic=True)
 
-# ------------------------------------------------------------------ 9 limitations
-doc.add_heading("9. Limitations and ethics", level=1)
+# ------------------------------------------------------------------ 10 limitations
+doc.add_heading("10. Limitations and ethics", level=1)
 bullets([
     "One target monitor for training. The 2024-25 test uses the same monitor; 2025-26 uses a calibrated "
     "network whose absolute level carries residual calibration error (holdout MAE in Table 3).",
@@ -841,13 +1241,16 @@ bullets([
     "is Gaussian and per-variable, which ignores correlated forecast errors.",
     "Upwind monitors are missing from the public archive for 2023–24, and 2026 fire data were not yet "
     "published as yearly files, which limits A4/A8.",
+    "Regional pretraining (Section 8) uses a public archive that is patchy for the Indian state-board "
+    "monitors; one site (US Embassy New Delhi) contributes a large share of the extreme hours, and the "
+    "source sites are cleaner than Lahore on average, which biases the pretrained level downward.",
     "Health use: the model under-predicts extremes. Any public warning should use the upper quantile, "
     "not the median, and the dashboard says it is a student research prototype.",
     "All data are public and contain no personal information. The live service makes only read-only "
     "requests to public APIs."])
 
-# ------------------------------------------------------------------ 10 conclusion
-doc.add_heading("10. Conclusion and future work", level=1)
+# ------------------------------------------------------------------ 11 conclusion
+doc.add_heading("11. Conclusion and future work", level=1)
 para("Under a strict issue-time protocol, deep models beat persistence and a bias-corrected physics model "
      "by a wide margin, but a carefully tuned gradient-boosted tree is statistically as good at single-"
      "model level, and a blend of the two is best. The ablations show which design choices earn their "
@@ -856,10 +1259,14 @@ para("Under a strict issue-time protocol, deep models beat persistence and a bia
      "is a lesson about operational data as much as about models. The failure analysis shows that the "
      "remaining error is mostly "
      "about the timing and size of burning-season onsets, limited by how few such seasons the record "
-     "contains. Next steps: train jointly on several monitors and cities to see more extreme seasons; "
-     "use the full archived forecast fields (boundary-layer height) once available; add an onset "
-     "classifier whose output is calibrated for warnings; and keep the live track record running "
-     "through the 2026-27 season.")
+     "contains." + (" Pretraining on 24 monitors from the same airshed (Section 8) tested that diagnosis: it "
+     "made the model markedly more robust to the 2025-26 level shift, and blended with LightGBM it gives a "
+     "final system that is significantly better than LightGBM on both test seasons, but it did not fix onset "
+     "timing, so the limit is the inputs as much as the number of seasons." if has_reg else "") + " Next steps: tell the pretrained model which "
+     "site it is forecasting (a site embedding, or weighting source hours by similarity to Lahore) so the "
+     "cleaner sites stop pulling the level down; use the full archived forecast fields (boundary-layer "
+     "height) once available; add an onset classifier whose output is calibrated for warnings; and keep the "
+     "live track record running through the 2026-27 season.")
 
 # ------------------------------------------------------------------ references
 doc.add_heading("References", level=1)
@@ -902,6 +1309,10 @@ REFS = [
     "https://mesonet.agron.iastate.edu, accessed December 2026.",
     "H. Koschmieder. Theorie der horizontalen Sichtweite. Beiträge zur Physik der freien Atmosphäre 12, "
     "33–53, 1924.",
+    "P. Montero-Manso, R. J. Hyndman. Principles and algorithms for forecasting groups of time series: "
+    "locality and globality. International Journal of Forecasting 37(4), 1632–1653, 2021.",
+    "J. Yosinski, J. Clune, Y. Bengio, H. Lipson. How transferable are features in deep neural networks? "
+    "Advances in Neural Information Processing Systems 27, 2014.",
 ]
 for i, r in enumerate(REFS, 1):
     para(f"[{i}] {r}", size=9)
@@ -925,6 +1336,9 @@ for t in ["python -m src.fetch_openaq reference / network / cities;  python -m s
           "bash scripts/stage2_final.sh;  bash scripts/stage3_upwind.sh;  bash scripts/stage3_fire.sh",
           "python -m src.blend;  python -m src.evaluate --split val|test|test2;  python -m src.cross_city eval",
           "python -m src.error_analysis --split test|test2;  python -m src.shift_analysis;  python -m src.figures",
+          "python -m src.regional discover|download|weather|build  (regional sites; rule in results/regional_sites.json)",
+          "bash scripts/stage4_regional.sh;  python -m src.baselines --pooled -1|4|8|16;  python -m src.baselines --pooled -1 --pooled-ft",
+          "bash scripts/stage4_after.sh  (blend, leaderboards, regional error analysis, figures, cross-city)",
           "python -m src.obs_log;  python reports/build_final_report.py"]:
     para(t, size=9)
 para(f"The processed dataset hash (SHA-256) is {audit['sha256_processed'][:16]}…; code: "

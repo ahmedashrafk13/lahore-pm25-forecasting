@@ -102,6 +102,8 @@ def build_problem(use_weather=True, use_fire=False, use_mask=True, impute="locf"
     df = load_table(table)
     if table.startswith("city_"):   # other cities carry their own issued-forecast file
         df.attrs["issued_path"] = RAW / "weather" / f"prevrun_day1_{table.split('_')[1]}.parquet"
+    if table.startswith("igp_"):    # regional pretraining sites: ERA5 only (no issued archive pre-2024);
+        df.attrs["issued_path"] = RAW / "weather" / "__no_issued_archive__.parquet"   # -> skipped below
     y = np.log1p(df["pm25"].to_numpy())
     obs = ~np.isnan(y)
 

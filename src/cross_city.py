@@ -95,5 +95,47 @@ def evaluate(models=("gru", "lstm", "tcn", "transformer", "smogcast")):
     print(out.pivot_table(index=["city", "model"], columns="h", values="MAE").round(1))
 
 
+def evaluate_regional(tags=("smogcast", "reg_ft_zeroshot", "reg_ft")):
+    """Same zero-shot protocol for the regionally pretrained models (Islamabad, Peshawar and Karachi
+    were excluded from pretraining, so this stays zero-shot) and for pooled LightGBM.
+    Output: results/cross_city_regional.csv (the Part II file cross_city.csv is left untouched)."""
+    from types import SimpleNamespace
+    from src.features import build_problem, H
+    from src.baselines import persistence, lightgbm
+    from src.models import build as build_model
+    from src.train import Batcher, predict, to_frame, load_sources
+    from src.metrics import evaluate_frame
+
+    base = build_problem(use_fire=False)
+    t_tr, t_va = base.issue_times("train"), base.issue_times("val")
+    probs = {c: build_problem(use_fire=False, table=f"city_{c}_hourly", stats_from=base) for c in CITIES}
+    targets = [(p, p.issue_times("test"), "issued") for p in probs.values()]
+    src = load_sources(-1, base, SimpleNamespace(no_weather=False, no_mask=False))
+    pooled = lightgbm(base, t_tr, t_va, targets, "noisy", extra_train=[(p, p.issue_times("train")) for p in src])
+    rows = []
+    for (city, p), lg in zip(probs.items(), pooled):
+        t = p.issue_times("test")
+        frames = {"persistence": persistence(p, t), "lgbm_pooled": lg}
+        B = Batcher(p, "cpu")
+        for tag in tags:
+            qs = []
+            for ck in sorted((RESULTS / "checkpoints").glob(f"{tag}__s*.pt")):
+                net = build_model("smogcast", base.past.shape[1], len(base.fut_cols), H,
+                                  pm_mu=base.mu["pm_log"], pm_sd=base.sd["pm_log"])
+                net.load_state_dict(torch.load(ck, map_location="cpu"))
+                qs.append(predict(net, B, t, "issued"))
+            if qs:
+                frames[tag] = to_frame(p, t, np.mean(qs, 0))
+        for name, fr in frames.items():
+            fr.to_parquet(RESULTS / "preds" / f"{name}__xcity_{city}.parquet")
+            for r in evaluate_frame(fr).to_dict("records"):
+                rows.append({"city": city, "model": name, **r})
+    out = pd.DataFrame(rows)
+    pers = out[out.model == "persistence"].set_index(["city", "h"])["MAE"]
+    out["skill_vs_persistence"] = 1 - out.MAE / out.set_index(["city", "h"]).index.map(pers)
+    out.to_csv(RESULTS / "cross_city_regional.csv", index=False)
+    print(out.pivot_table(index=["city", "model"], columns="h", values="MAE").round(1))
+
+
 if __name__ == "__main__":
-    {"fetch": fetch, "build": build, "eval": evaluate}[sys.argv[1]]()
+    {"fetch": fetch, "build": build, "eval": evaluate, "eval_regional": evaluate_regional}[sys.argv[1]]()

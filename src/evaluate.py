@@ -73,7 +73,7 @@ def main():
     lb.to_csv(RESULTS / f"leaderboard_{a.split}.csv", index=False)
 
     dm = []
-    for ref in ("persistence", "lgbm", "smogcast"):
+    for ref in ("persistence", "lgbm", "smogcast", "lgbm_pooled", "gru", "blend_smogcast_lgbm", "reg_ft", "blend_reg_ft_lgbm"):
         if ref not in groups:
             continue
         rf = ensemble(groups[ref])

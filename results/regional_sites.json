@@ -1,0 +1,242 @@
+{
+ "rule": {
+  "min_winter_days": 240,
+  "dedup_deg": 0.05,
+  "max_per_city": 4,
+  "city_deg": 0.6,
+  "max_km": 800,
+  "min_lat": 25.0,
+  "cutoff": "2023-06-30 23:00:00+00:00",
+  "providers": [
+   "CPCB",
+   "caaqm",
+   "AirNow",
+   "StateAir"
+  ],
+  "excluded": [
+   8088,
+   8156,
+   8634,
+   8664,
+   1894641
+  ]
+ },
+ "sites": [
+  {
+   "id": 5551,
+   "name": "Golden Temple, Amritsar - PPCB",
+   "provider": "CPCB",
+   "lat": 31.62,
+   "lon": 74.876512,
+   "km": 52,
+   "winter_days": 398
+  },
+  {
+   "id": 5542,
+   "name": "Civil Line, Jalandhar - PPCB",
+   "provider": "CPCB",
+   "lat": 31.321907,
+   "lon": 75.578914,
+   "km": 121,
+   "winter_days": 351
+  },
+  {
+   "id": 6939,
+   "name": "Hardev Nagar, Bathinda - PPCB",
+   "provider": "CPCB",
+   "lat": 30.233011,
+   "lon": 74.907758,
+   "km": 157,
+   "winter_days": 355
+  },
+  {
+   "id": 5569,
+   "name": "Punjab Agricultural University, Ludhiana - PPCB",
+   "provider": "CPCB",
+   "lat": 30.9028,
+   "lon": 75.8086,
+   "km": 158,
+   "winter_days": 401
+  },
+  {
+   "id": 6940,
+   "name": "Kalal Majra, Khanna - PPCB",
+   "provider": "CPCB",
+   "lat": 30.736056,
+   "lon": 76.209694,
+   "km": 200,
+   "winter_days": 352
+  },
+  {
+   "id": 5625,
+   "name": "RIMT University, Mandi Gobindgarh - PPCB",
+   "provider": "CPCB",
+   "lat": 30.649961,
+   "lon": 76.331442,
+   "km": 215,
+   "winter_days": 383
+  },
+  {
+   "id": 5544,
+   "name": "Model Town, Patiala - PPCB",
+   "provider": "CPCB",
+   "lat": 30.349388,
+   "lon": 76.366642,
+   "km": 236,
+   "winter_days": 348
+  },
+  {
+   "id": 10905,
+   "name": "Rishi Nagar, Kaithal - HSPCB",
+   "provider": "caaqm",
+   "lat": 29.8006,
+   "lon": 76.4155,
+   "km": 279,
+   "winter_days": 327
+  },
+  {
+   "id": 6923,
+   "name": "New Mandi, Muzaffarnagar - UPPCB",
+   "provider": "CPCB",
+   "lat": 29.4723508,
+   "lon": 77.7194031,
+   "km": 399,
+   "winter_days": 372
+  },
+  {
+   "id": 5630,
+   "name": "Shadipur, Delhi - CPCB",
+   "provider": "CPCB",
+   "lat": 28.6514781,
+   "lon": 77.1473105,
+   "km": 422,
+   "winter_days": 416
+  },
+  {
+   "id": 8118,
+   "name": "New Delhi",
+   "provider": "AirNow",
+   "lat": 28.63576,
+   "lon": 77.22445,
+   "km": 428,
+   "winter_days": 794
+  },
+  {
+   "id": 5570,
+   "name": "Aya Nagar, New Delhi - IMD",
+   "provider": "CPCB",
+   "lat": 28.474261,
+   "lon": 77.131606,
+   "km": 436,
+   "winter_days": 410
+  },
+  {
+   "id": 5627,
+   "name": "CRRI Mathura Road, New Delhi - IMD",
+   "provider": "CPCB",
+   "lat": 28.5512005,
+   "lon": 77.2735737,
+   "km": 438,
+   "winter_days": 408
+  },
+  {
+   "id": 8319,
+   "name": "Anand Vihar, Hapur - UPPCB",
+   "provider": "CPCB",
+   "lat": 28.725645,
+   "lon": 77.749675,
+   "km": 455,
+   "winter_days": 348
+  },
+  {
+   "id": 6985,
+   "name": "Yamunapuram, Bulandshahr - UPPCB",
+   "provider": "CPCB",
+   "lat": 28.406963,
+   "lon": 77.849831,
+   "km": 487,
+   "winter_days": 366
+  },
+  {
+   "id": 5576,
+   "name": "Moti Doongri, Alwar - RSPCB",
+   "provider": "CPCB",
+   "lat": 27.554793,
+   "lon": 76.611536,
+   "km": 497,
+   "winter_days": 411
+  },
+  {
+   "id": 5601,
+   "name": "Lajpat Nagar, Moradabad - UPPCB",
+   "provider": "caaqm",
+   "lat": 28.825341,
+   "lon": 78.7213009,
+   "km": 520,
+   "winter_days": 324
+  },
+  {
+   "id": 5612,
+   "name": "Shastri Nagar, Jaipur - RSPCB",
+   "provider": "CPCB",
+   "lat": 26.9502929,
+   "lon": 75.730943,
+   "km": 530,
+   "winter_days": 380
+  },
+  {
+   "id": 5635,
+   "name": "Adarsh Nagar, Jaipur - RSPCB",
+   "provider": "CPCB",
+   "lat": 26.902909,
+   "lon": 75.836858,
+   "km": 538,
+   "winter_days": 402
+  },
+  {
+   "id": 10545,
+   "name": "Civil Lines, Ajmer - RSPCB",
+   "provider": "CPCB",
+   "lat": 26.470859,
+   "lon": 74.646594,
+   "km": 567,
+   "winter_days": 388
+  },
+  {
+   "id": 860,
+   "name": "Sanjay Palace, Agra - UPPCB",
+   "provider": "CPCB",
+   "lat": 27.19865833,
+   "lon": 78.00598056,
+   "km": 601,
+   "winter_days": 641
+  },
+  {
+   "id": 5587,
+   "name": "Collectorate, Jodhpur - RSPCB",
+   "provider": "CPCB",
+   "lat": 26.268249,
+   "lon": 73.0193853,
+   "km": 602,
+   "winter_days": 400
+  },
+  {
+   "id": 5638,
+   "name": "Indira Colony Vistar, Pali - RSPCB",
+   "provider": "CPCB",
+   "lat": 25.771061,
+   "lon": 73.340227,
+   "km": 651,
+   "winter_days": 392
+  },
+  {
+   "id": 5636,
+   "name": "Shrinath Puram, Kota - RSPCB",
+   "provider": "CPCB",
+   "lat": 25.14389,
+   "lon": 75.821256,
+   "km": 728,
+   "winter_days": 388
+  }
+ ]
+}
