@@ -17,7 +17,7 @@ $log = "$root\results\final_refresh.log"
 function Write-Log($msg) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $msg" | Out-File $log -Append -Encoding utf8 }
 function Invoke-Step($name, [string[]]$pyArgs) {
     Write-Log "START $name"
-    & $py @pyArgs *>> $log
+    & $py @pyArgs 2>&1 | ForEach-Object { "$_" } | Out-File $log -Append -Encoding utf8
     if ($LASTEXITCODE -ne 0) { Write-Log "FAILED $name (exit $LASTEXITCODE)"; return $false }
     Write-Log "OK    $name"; return $true
 }
@@ -31,12 +31,12 @@ if (-not (Invoke-Step "build_final_report" @("reports\build_final_report.py"))) 
     Write-Log "report build failed; nothing committed"; exit 1
 }
 
-git add -A *>> $log
+git add -A 2>&1 | ForEach-Object { "$_" } | Out-File $log -Append -Encoding utf8
 git diff --cached --quiet
 if ($LASTEXITCODE -eq 0) { Write-Log "no changes to commit"; exit 0 }
-git commit -q -m "Final refresh: airport visibility check, observation log and report ($(Get-Date -Format 'yyyy-MM-dd'))" *>> $log
+git commit -q -m "Final refresh: airport visibility check, observation log and report ($(Get-Date -Format 'yyyy-MM-dd'))" 2>&1 | ForEach-Object { "$_" } | Out-File $log -Append -Encoding utf8
 Write-Log "committed $(git log -1 --format=%h)"
 if ($NoPush) { Write-Log "push skipped (-NoPush)"; exit 0 }
-git push origin main *>> $log
+git push origin main 2>&1 | ForEach-Object { "$_" } | Out-File $log -Append -Encoding utf8
 if ($LASTEXITCODE -ne 0) { Write-Log "PUSH FAILED (exit $LASTEXITCODE)"; exit 1 }
 Write-Log "pushed"
