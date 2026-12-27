@@ -1,6 +1,6 @@
 {
- "metar_reports_hours": 65680,
- "metar_period": "2019-01-01 .. 2026-12-11 23:00 UTC",
+ "metar_reports_hours": 66021,
+ "metar_period": "2019-01-01 .. 2026-12-26 23:00 UTC",
  "hours_joined_with_pm25": 46409,
  "median_pm25_by_weather_code": {
   "smoke": {
@@ -184,8 +184,8 @@
     "min_vis_km": 2.5,
     "median_vis_km": 4.0,
     "main_weather": "smoke",
-    "pm25_daily_mean": null,
-    "pm25_hours": 0
+    "pm25_daily_mean": 209.0,
+    "pm25_hours": 1
    },
    {
     "date": "2026-12-09",
@@ -193,8 +193,8 @@
     "min_vis_km": 3.0,
     "median_vis_km": 4.0,
     "main_weather": "haze",
-    "pm25_daily_mean": null,
-    "pm25_hours": 0
+    "pm25_daily_mean": 178.0,
+    "pm25_hours": 24
    },
    {
     "date": "2026-12-10",
@@ -202,8 +202,8 @@
     "min_vis_km": 1.5,
     "median_vis_km": 2.7,
     "main_weather": "rain",
-    "pm25_daily_mean": null,
-    "pm25_hours": 0
+    "pm25_daily_mean": 104.0,
+    "pm25_hours": 24
    },
    {
     "date": "2026-12-11",
@@ -211,21 +211,156 @@
     "min_vis_km": 0.0,
     "median_vis_km": 1.5,
     "main_weather": "rain",
-    "pm25_daily_mean": null,
-    "pm25_hours": 0
+    "pm25_daily_mean": 115.0,
+    "pm25_hours": 24
    },
    {
     "date": "2026-12-12",
-    "reports": 5,
+    "reports": 24,
     "min_vis_km": 0.0,
-    "median_vis_km": 0.0,
+    "median_vis_km": 0.3,
     "main_weather": "fog",
-    "pm25_daily_mean": null,
-    "pm25_hours": 0
+    "pm25_daily_mean": 147.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-13",
+    "reports": 24,
+    "min_vis_km": 0.0,
+    "median_vis_km": 0.6,
+    "main_weather": "fog",
+    "pm25_daily_mean": 182.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-14",
+    "reports": 24,
+    "min_vis_km": 0.4,
+    "median_vis_km": 1.4,
+    "main_weather": "smoke",
+    "pm25_daily_mean": 207.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-15",
+    "reports": 24,
+    "min_vis_km": 0.6,
+    "median_vis_km": 3.0,
+    "main_weather": "smoke",
+    "pm25_daily_mean": 209.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-16",
+    "reports": 24,
+    "min_vis_km": 0.6,
+    "median_vis_km": 2.0,
+    "main_weather": "mist",
+    "pm25_daily_mean": 217.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-17",
+    "reports": 24,
+    "min_vis_km": 0.8,
+    "median_vis_km": 3.2,
+    "main_weather": "smoke",
+    "pm25_daily_mean": 182.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-18",
+    "reports": 24,
+    "min_vis_km": 2.0,
+    "median_vis_km": 4.0,
+    "main_weather": "smoke",
+    "pm25_daily_mean": 159.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-19",
+    "reports": 24,
+    "min_vis_km": 0.8,
+    "median_vis_km": 3.2,
+    "main_weather": "smoke",
+    "pm25_daily_mean": 193.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-20",
+    "reports": 22,
+    "min_vis_km": 0.8,
+    "median_vis_km": 2.5,
+    "main_weather": "smoke",
+    "pm25_daily_mean": 211.0,
+    "pm25_hours": 22
+   },
+   {
+    "date": "2026-12-21",
+    "reports": 15,
+    "min_vis_km": 1.5,
+    "median_vis_km": 3.5,
+    "main_weather": "smoke",
+    "pm25_daily_mean": 187.0,
+    "pm25_hours": 15
+   },
+   {
+    "date": "2026-12-22",
+    "reports": 22,
+    "min_vis_km": 0.8,
+    "median_vis_km": 2.7,
+    "main_weather": "smoke",
+    "pm25_daily_mean": 184.0,
+    "pm25_hours": 22
+   },
+   {
+    "date": "2026-12-23",
+    "reports": 18,
+    "min_vis_km": 0.8,
+    "median_vis_km": 2.5,
+    "main_weather": "mist",
+    "pm25_daily_mean": 205.0,
+    "pm25_hours": 18
+   },
+   {
+    "date": "2026-12-24",
+    "reports": 24,
+    "min_vis_km": 0.0,
+    "median_vis_km": 0.4,
+    "main_weather": "fog",
+    "pm25_daily_mean": 263.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-25",
+    "reports": 24,
+    "min_vis_km": 0.0,
+    "median_vis_km": 0.8,
+    "main_weather": "fog",
+    "pm25_daily_mean": 245.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-26",
+    "reports": 24,
+    "min_vis_km": 0.3,
+    "median_vis_km": 0.6,
+    "main_weather": "rain",
+    "pm25_daily_mean": 239.0,
+    "pm25_hours": 24
+   },
+   {
+    "date": "2026-12-27",
+    "reports": 5,
+    "min_vis_km": 1.2,
+    "median_vis_km": 1.5,
+    "main_weather": "mist",
+    "pm25_daily_mean": 198.0,
+    "pm25_hours": 5
    }
   ],
-  "hourly_spearman_vis_vs_pm25": -0.657,
-  "n_hours": 100
+  "hourly_spearman_vis_vs_pm25": -0.554,
+  "n_hours": 519
  },
  "team_log_vs_airport": {
   "entries": 0

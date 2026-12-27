@@ -45,7 +45,7 @@ bash scripts/stage4_regional.sh          # pretrain -> fine-tune, pooled, GRU, s
 python -m src.baselines --pooled -1      # LightGBM on the same regional hours (+ --pooled-ft)
 bash scripts/stage4_after.sh             # blends, leaderboards, regional error analysis, cross-city
 python -m src.fetch_metar && python -m src.visibility_check   # airport visibility check
-python -m src.obs_log                    # team observation log (entries via /log on the dashboard)
+python -m src.airport_log                # published airport observations vs measured and forecast PM2.5
 ```
 
 ## Layout

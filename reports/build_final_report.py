@@ -41,6 +41,7 @@ blend_w = json.loads((RES / "blend_smogcast_lgbm_weights.json").read_text()) \
     if (RES / "blend_smogcast_lgbm_weights.json").exists() else {}
 fsig = json.loads((RES / "fire_signal.json").read_text()) if (RES / "fire_signal.json").exists() else {}
 usig = json.loads((RES / "upwind_signal.json").read_text()) if (RES / "upwind_signal.json").exists() else {}
+air = json.loads((RES / "airport_log_summary.json").read_text()) if (RES / "airport_log_summary.json").exists() else {}
 obs_sum = json.loads((RES / "obs_log_summary.json").read_text()) if (RES / "obs_log_summary.json").exists() else {}
 vis = json.loads((RES / "visibility_check.json").read_text()) if (RES / "visibility_check.json").exists() else {}
 
@@ -1137,6 +1138,7 @@ sc = LIVE / "scored.csv"
 if sc.exists():
     s = pd.read_csv(sc, parse_dates=["issued", "valid"])
     s = s[s.model.astype(str).str.startswith("smogcast")]
+    s = s.drop_duplicates(["issued", "lead", "model"])   # count each issued forecast once
     if len(s):
         rows = []
         for lead in (6, 12, 24):
@@ -1149,8 +1151,18 @@ if sc.exists():
             table(rows, ["Lead", "Forecasts scored", "SmogCast MAE", "Persistence MAE", "90% interval cover"],
                   widths=[2, 3, 3, 3, 3.5],
                   caption=f"Live, prospective track record ({s.issued.min():%d %b} – {s.issued.max():%d %b %Y}).")
-            para("These numbers are prospective and small, so they are reported as is, without significance "
-                 "claims.", italic=True, size=9)
+            fl = pd.read_csv(LIVE / "forecast_log.csv", parse_dates=["issued"])
+            fl = fl[fl.model.astype(str).str.startswith("smogcast")]
+            issued = pd.Series(sorted(fl.issued.unique()))
+            gaps = [f"{issued[k - 1]:%d %b} to {issued[k]:%d %b}" for k in range(1, len(issued))
+                    if issued[k] - issued[k - 1] > pd.Timedelta(days=1)]
+            gap = (f" The hourly job did not run from {' and from '.join(gaps)}; no forecasts were back-filled "
+                   f"for those days.") if gaps else ""
+            para(f"The final ensemble has issued live forecasts at {len(issued)} separate hours "
+                 f"({issued.iloc[0]:%d %b} – {issued.iloc[-1]:%d %b %Y}), not at every hour of the period.{gap} "
+                 "Measurements missed during an interruption were downloaded later only to score forecasts "
+                 "already issued. These numbers are prospective and small, and neighbouring forecasts overlap, "
+                 "so they are reported as is, without significance claims.", italic=True, size=9)
 doc.add_heading("9.1 Supplementary local observation log", level=2)
 if obs_sum.get("entries", 0):
     para(f"The team kept a log of {obs_sum['entries']} observations over {obs_sum['days']} days "
@@ -1167,12 +1179,31 @@ if obs_sum.get("entries", 0):
         para(f"Forecasts issued ≥ 6 h before an observation: median MAE {ci['mae_median']} µg/m³, 90% interval "
              f"contained the measurement in {100 * ci['coverage']:.0f}% of {ci['n']} cases.")
     fig("obs_log.png", 14, "Team observations against measured and earlier-forecast PM2.5.")
+    para("Entries are made on a phone through a PIN-protected form served by the dashboard (/log). The server "
+         "stamps the time itself and records when each entry was submitted, so form entries cannot be "
+         "back-dated.", size=9.5)
+elif air:
+    para(f"The project handout asks for a supplementary local observation log. The team does not live in Lahore, "
+         f"so we could not make first-hand observations and we report none. Instead we use the published "
+         f"observations of Lahore airport (OPLA) [19]: the latest report in each hour, {air['reports']} in total, from "
+         f"{pd.Timestamp(air['first']):%d %b} to {pd.Timestamp(air['last']):%d %b %Y}, with no hours picked by hand. "
+         f"The full record, including each original report, is in data/local_log/airport_observations.csv. "
+         f"Each report is set beside the measured PM2.5 and, where one exists, the latest live forecast issued "
+         f"at least 6 hours earlier.")
+    lim = {"severe": "below 0.2 km", "smog or fog": "0.2 to 1 km", "hazy": "1 to 5 km", "clear": "5 km or more"}
+    z = lambda v: "–" if v is None else f"{v}"
+    table([[f"{r['category']} ({lim[r['category']]})", r["reports"], z(r["median_measured"]), r["n_forecast"],
+            z(r["median_forecast"]), z(r["median_measured_same_hours"])] for r in air["by_category"]],
+          ["Airport visibility", "Reports", "Median measured PM2.5", "With forecast", "Median forecast",
+           "Median measured, same hours"], widths=[4.2, 1.8, 2.7, 2.2, 2.4, 2.9],
+          caption="Published airport observations against measured and earlier-forecast PM2.5 (µg/m³).")
+    para(f"Lower visibility goes with higher measured PM2.5 (Spearman {air['spearman_vis_vs_measured']:.2f}), but "
+         f"the rank correlation between visibility and the earlier forecast is {air['spearman_vis_vs_forecast']:.2f} "
+         f"over {air['n_forecast']} hours. Fog also lowers visibility without adding PM2.5, so the lowest "
+         f"category is not always the most polluted. The record covers one site and has no information on smoke "
+         f"smell or visible burning nearby, which a first-hand log would have added.")
 else:
-    para("[The observation log has no entries yet. Fill data/local_log/observation_log.csv as described in "
-         "docs/OBSERVATION_LOG.md and re-run this script.]", italic=True)
-para("Entries are made on a phone through a PIN-protected form served by the dashboard (/log). The server "
-     "stamps the time itself and records when each entry was submitted, so form entries cannot be "
-     "back-dated.", size=9.5)
+    para("[Run python -m src.fetch_metar and python -m src.airport_log.]", italic=True)
 
 doc.add_heading("9.2 Airport visibility record", level=2)
 if vis:
@@ -1180,7 +1211,7 @@ if vis:
     wx = vis["median_pm25_by_weather_code"]
     para(f"Lahore airport (OPLA) reports visibility and present weather every 30–60 minutes [19]. These "
          f"reports are not used by any model, so they give an independent, objective check on the PM2.5 "
-         f"data, and they keep the record going on days when no team observation is logged. "
+         f"data. "
          f"{vis['hours_joined_with_pm25']:,} hours have both an airport report and a measured PM2.5 value.")
     table([[k, f"{v['median']:.0f}", f"{v['hours']:,}",
             "–" if v.get("winter_median") is None else f"{v['winter_median']:.0f}", f"{v.get('winter_hours', 0):,}"]

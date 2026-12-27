@@ -109,13 +109,13 @@ def live_pm(met, hours=96):
 
 
 # --------------------------------------------------------------------------- weather
-def live_weather():
+def live_weather(past_days=5):
     vars_ = ["temperature_2m", "relative_humidity_2m", "dew_point_2m", "surface_pressure",
              "precipitation", "wind_speed_10m", "wind_direction_10m", "boundary_layer_height",
              "shortwave_radiation", "cloud_cover"]
     r = requests.get("https://api.open-meteo.com/v1/forecast", timeout=60, params=dict(
         latitude=LAHORE["lat"], longitude=LAHORE["lon"], hourly=",".join(vars_),
-        past_days=5, forecast_days=3, timezone="GMT"))
+        past_days=past_days, forecast_days=3, timezone="GMT"))
     r.raise_for_status()
     w = pd.DataFrame(r.json()["hourly"])
     w["time"] = pd.to_datetime(w["time"], utc=True)

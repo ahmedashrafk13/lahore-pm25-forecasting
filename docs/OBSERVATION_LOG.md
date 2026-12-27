@@ -1,5 +1,11 @@
 # Supplementary local observation log
 
+> **Status, 24 Dec 2026:** the team does not live in Lahore, so there are no first-hand entries. The report
+> uses the published Lahore airport observations instead (`python -m src.airport_log` ->
+> `data/local_log/airport_observations.csv`) and says so. Never copy those rows into
+> `observation_log.csv`, which is only for things a team member saw. The rest of this page describes
+> the first-hand form, which is built but unused.
+
 The handout asks for a supplementary local observation log. It is a ground-truth record kept by
 the team in Lahore. The project uses it in two ways:
 

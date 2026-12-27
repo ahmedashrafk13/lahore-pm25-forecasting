@@ -176,7 +176,7 @@ def plot(w, season):
     ax.set_title("(a) Same visibility, same PM2.5 level?", fontsize=9, loc="left")
     if two:
         ax = axes[0, 1]
-        s = season[season.pm25.notna()]
+        s = season.asfreq("h")          # keep missing hours as gaps in the line
         ax.plot(s.index.tz_convert("Asia/Karachi"), s.pm25, color="#222", lw=1, label="PM2.5 (network)")
         ax.set_ylabel("PM2.5 (µg/m³)")
         a2 = ax.twinx()
@@ -187,7 +187,7 @@ def plot(w, season):
         ax.set_title("(b) This season, hourly (visibility axis inverted)", fontsize=9, loc="left")
         import matplotlib.dates as mdates
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b", tz="Asia/Karachi"))
-        ax.xaxis.set_major_locator(mdates.DayLocator(tz="Asia/Karachi"))
+        ax.xaxis.set_major_locator(mdates.DayLocator(interval=5, tz="Asia/Karachi"))
         ax.set_xlabel("Pakistan time")
     fig.tight_layout()
     fig.savefig(FIG / "airport_visibility.png", dpi=200)

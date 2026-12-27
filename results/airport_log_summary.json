@@ -1,0 +1,47 @@
+{
+ "reports": 610,
+ "days": 27,
+ "first": "2026-12-01 00:30",
+ "last": "2026-12-27 04:30",
+ "by_category": [
+  {
+   "category": "severe",
+   "reports": 41,
+   "n_measured": 41,
+   "median_measured": 221,
+   "n_forecast": 11,
+   "median_forecast": 301,
+   "median_measured_same_hours": 192
+  },
+  {
+   "category": "smog or fog",
+   "reports": 118,
+   "n_measured": 109,
+   "median_measured": 257,
+   "n_forecast": 44,
+   "median_forecast": 173,
+   "median_measured_same_hours": 248
+  },
+  {
+   "category": "hazy",
+   "reports": 440,
+   "n_measured": 358,
+   "median_measured": 198,
+   "n_forecast": 110,
+   "median_forecast": 244,
+   "median_measured_same_hours": 212
+  },
+  {
+   "category": "clear",
+   "reports": 11,
+   "n_measured": 11,
+   "median_measured": 86,
+   "n_forecast": 4,
+   "median_forecast": 189,
+   "median_measured_same_hours": 71
+  }
+ ],
+ "n_forecast": 189,
+ "spearman_vis_vs_measured": -0.55,
+ "spearman_vis_vs_forecast": 0.04
+}

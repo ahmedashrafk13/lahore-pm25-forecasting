@@ -26,6 +26,7 @@ Write-Log "==== final refresh ===="
 # The airport fetch needs the network; if it fails the report keeps the last good copy.
 $null = Invoke-Step "fetch_metar"      @("-m", "src.fetch_metar")
 $null = Invoke-Step "visibility_check" @("-m", "src.visibility_check")
+$null = Invoke-Step "airport_log"      @("-m", "src.airport_log")
 $null = Invoke-Step "obs_log"          @("-m", "src.obs_log")
 if (-not (Invoke-Step "build_final_report" @("reports\build_final_report.py"))) {
     Write-Log "report build failed; nothing committed"; exit 1

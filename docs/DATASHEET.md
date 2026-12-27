@@ -77,8 +77,8 @@ they are used.
 ## Licences
 OpenAQ data: CC BY 4.0 aggregated (StateAir: US Government public domain). Open-Meteo:
 CC BY 4.0 (ERA5 © ECMWF/Copernicus; CAMS © Copernicus). NASA FIRMS: open/public. IEM METAR
-archive: public. No personal data is involved. The team observation log holds only first names,
-neighbourhoods and what was observed.
+archive: public. No personal data is involved. The first-hand observation log is empty (the
+team does not live in Lahore); published airport reports are used instead.
 
 ## Version 2 (Part II, 2026-12-06)
 Added the five upwind monitors (`up_*`) and the complete FIRMS fire archive (India and Pakistan

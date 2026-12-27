@@ -1,0 +1,13 @@
+torch==2.7.1
+numpy
+pandas
+pyarrow
+requests
+lightgbm
+scikit-learn
+scipy
+matplotlib
+python-docx
+fastapi
+uvicorn
+tqdm

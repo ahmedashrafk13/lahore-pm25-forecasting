@@ -79,12 +79,12 @@ on a different sensor network (2025-26) and on three other cities, and it runs l
 * **"Fire features (A4)?"** Upwind-weighted fire radiative power, 48 h sum, lagged 3 h for
   satellite latency, multiplied by cos(wind direction − bearing to the source region). Know the
   result from the report and the reason (few complete burning seasons, 2026 fire file missing).
-* **"What is the observation log for?"** A human ground truth: does what we see and smell agree
-  with the calibrated sensors, and did the forecast issued ≥ 6 h earlier call it?
-  (`docs/OBSERVATION_LOG.md`, `src/obs_log.py`). Every entry is real; never back-fill it.
-* **"How do you know entries were not made up afterwards?"** They go through the phone form at
-  `/log` on the dashboard. The server sets the time (only "observed up to 2 h ago" is allowed)
-  and stores `logged_at_utc`, the moment of submission. Show a row and its two timestamps.
+* **"Where is your local observation log?"** We do not live in Lahore, so we made no first-hand
+  observations and say so in Section 9.1. We use the latest published report in each hour from Lahore airport
+  since 1 Dec instead (`src/airport_log.py`, `data/local_log/airport_observations.csv`), set beside
+  the measured PM2.5 and the forecast issued ≥ 6 h earlier.
+* **"What does it lack?"** Smoke smell and visible burning, and it covers one site. Fog also lowers
+  visibility without adding PM2.5. A phone form for first-hand entries exists (`/log`) but is unused.
 * **"Is the calibrated network level right?"** Independent check with airport visibility
   (`src/visibility_check.py`): in dry winter hours, a log PM2.5 vs log extinction fit on the
   reference winters predicts the network winter with the offset in Section 9.2. Compare it with
